@@ -96,3 +96,32 @@ class Types(unittest.TestCase):
         self.assertEqual(kind["first_percent"], dict(S=88,V=50,E=None,G=None))
         self.assertEqual(kind["code"], 'SVEG')
         self.assertEqual(len(kind['provisional']),3)
+
+
+class Adaptive(unittest.TestCase):
+    def test_difficulty_and_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(app,'ROOT',Path(tmp)), app.connect() as db:
+            row = app.session(db,'A','history')
+            other = app.session(db,'B','math')
+            for i, result in enumerate(['wrong','hint','correct','correct','correct']):
+                app.record(db,'A','tax',result,event=str(i))
+                state=app.snapshot(db,row)
+                self.assertEqual(state['policy']['mode'], ['hint','example','check','check','transfer'][i])
+                self.assertEqual(app.snapshot(db,other)['policy']['mode'],'baseline')
+            self.assertEqual(state['policy']['attempts'],5)
+            self.assertEqual(state['policy']['delayed'],0)
+            self.assertNotIn('최소 힌트 후 다시 확인',app.turn(db,'A','다음'))
+
+    def test_early_retry_does_not_shorten_interval(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(app,'ROOT',Path(tmp)), app.connect() as db:
+            row = app.session(db,'A','history')
+            for t in (0, 86399, 86400):
+                with patch('time.time',return_value=t):
+                    app.record(db,'A','recall','correct')
+            self.assertEqual(db.execute('SELECT max(due) FROM practice').fetchone()[0],259200)
+            # Only one second has passed since the last exposure.
+            self.assertEqual(app.snapshot(db,row)['policy']['delayed'],0)
+            with patch('time.time',return_value=259200):
+                app.record(db,'A','recall','correct')
+            self.assertEqual(app.snapshot(db,row)['policy']['delayed'],1)
+            self.assertEqual(app.snapshot(db,row)['policy']['delayed_correct'],1)

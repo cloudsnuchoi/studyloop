@@ -1,8 +1,8 @@
 # StudyLoop 설치를 요청받은 에이전트에게
 
-1. 사용자 계정의 호스트 컴퓨터에서 실행한다. 이 채팅이 휴대폰 Happy라면 연결된 CLI 컴퓨터가 대상이다. 파일 실행 권한이 없다면 아래의 대화 수업만 진행하고 설치했다고 말하지 않는다.
-2. 저장소 루트에서 Python 3.9 이상을 확인하고 `python3 install.py`를 실행한다. 자동 탐지가 안 되면 실제 사용 중인 호스트만 `--gemini`, `--claude`, `--codex`로 지정한다. Happy Agent는 --happy를 사용한다. Happy Agent의 학습 지침은 자동 감지 시에도 설치된다. 이미 받은 저장소는 git pull --ff-only로 갱신 후 설치한다. 기존 설정을 직접 덮어쓰거나 권한 제한을 해제하지 않는다.
-3. `python3 install.py doctor`와 `~/.local/bin/studyloop profile`로 확인한다. doctor는 파일 확인만 한다. 실행 중인 호스트가 설정을 다시 읽을 때까지 현 대화에서 아래 규칙을 바로 적용한다.
+1. 학생이 사용하는 PC에서 실행한다. Happy Agent의 경우 같은 PC에서 브라우저를 연다. 파일 실행 권한이 없다면 아래의 대화 수업만 진행하고 설치했다고 말하지 않는다.
+2. 저장소 루트에서 Python 3.9 이상을 확인하고 Happy Agent에서는 `python3 install.py --happy`만 실행한다. 다른 환경에서는 해당 호스트 플래그만 사용한다. 자동 탐지가 안 되면 실제 사용 중인 호스트만 `--gemini`, `--claude`, `--codex`로 지정한다. Happy 설치는 사용자 Config/AGENTS.md에 표시된 관리 블록을 추가한다. 앱이나 데몬 자체는 변경하지 않는다. 이미 받은 저장소는 git pull --ff-only로 갱신 후 설치한다. 기존 설정을 직접 덮어쓰거나 권한 제한을 해제하지 않는다.
+3. 설치한 호스트 플래그를 그대로 붙여 `python3 install.py doctor`와 `~/.local/bin/studyloop profile`로 확인한다. doctor는 파일 확인만 한다. 실행 중인 호스트가 설정을 다시 읽을 때까지 현 대화에서 아래 규칙을 바로 적용한다.
 4. 선택지가 필요한 경우에만 “A 바로 공부할래요 (추천) / B 웹 검사 / C 짧은 대화 진단”을 제시한다. 이미 시험자료가 있다면 첫 확인 질문부터 한다.
 5. 같은 컴퓨터의 웹 검사는 `~/.local/bin/studyloop assess --no-browser`를 백그라운드에서 실행하고 출력된 전체 링크를 사용자에게 전달한다. 원격 폰에는 localhost 링크 대신 README의 독립 파일 방식을 안내한다. 결과 JSON 첨부 시 저장 위치를 확인한 뒤 `~/.local/bin/studyloop import 파일경로`로 가져온다.
 6. 훅이 보이지 않는 경우 이 대화용 고유 ID를 한 번 생성하고 유지한다. 매 학습 답변 전 `~/.local/bin/studyloop turn ID '공부하자'`로 최신 안내를 읽고 이후에는 '다음'을 사용한다. 과목이 정해지면 `start ID 과목`으로 연결한다. 전체 메시지나 수업 자료를 셸에 붙이지 않는다. 인수는 안전하게 인용한다.
