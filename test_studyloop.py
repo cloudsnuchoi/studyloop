@@ -72,6 +72,14 @@ class TestLoop(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.save_test(bad)
 
+    def test_read_without_writer_lock(self):
+        with app.connect() as db:
+            app.session(db,"reading","스터디")
+        with app.connect() as writer:
+            self.assertIn("스터디",app.read_turn("reading","다음"))
+        self.assertIn("짧은 글",app.read_turn("reading","앞으로 글로 해줘"))
+        self.assertIn("종료",app.read_turn("reading","공부 종료"))
+
     def test_parallel(self):
         commands = [('length','short'), ('format','diagram'), ('order','principle')]
         procs = [subprocess.Popen([sys.executable, str(app.HERE),'prefer',*c],

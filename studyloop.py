@@ -29,7 +29,13 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False)
 
 
-def connect():
+def connect(readonly=False):
+    if readonly:
+        path = ROOT / "learn.db"
+        db = sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=4)
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        return db
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(ROOT / "learn.db", timeout=4)
     db.row_factory = sqlite3.Row
@@ -199,9 +205,13 @@ def snapshot(db, row):
                 recent=[dict(topic=r[0], result=r[1], review=r[2] <= time.time()) for r in topics])
 
 
+SETTING = re.compile(r"(?:앞으로|모든 과목에서|항상)\s*(?:답변은 |설명은 )?(짧게|자세히|그림으로|글로|사례부터|원리부터)(?:\s*해줘)?[.!]?")
+STOP = ("공부 종료", "학습 종료", "studyloop off")
+
+
 def turn(db, sid, text):
     row = session(db, sid)
-    if text.strip() in ("공부 종료", "학습 종료", "studyloop off"):
+    if text.strip() in STOP:
         db.execute("UPDATE sessions SET active=0 WHERE sid=?", (sid,))
         return "StudyLoop 종료. 진도는 보존됨."
     first = not row or not row["active"]
@@ -210,7 +220,7 @@ def turn(db, sid, text):
             return ""
         row = session(db, sid, row["course"] if row else "@"+sid)
     # Only entire, explicit cross-course instructions change a durable rule.
-    match = re.fullmatch(r"(?:앞으로|모든 과목에서|항상)\s*(?:답변은 |설명은 )?(짧게|자세히|그림으로|글로|사례부터|원리부터)(?:\s*해줘)?[.!]?", text.strip())
+    match = SETTING.fullmatch(text.strip())
     if match:
         pair = dict(zip(["짧게", "자세히", "그림으로", "글로", "사례부터", "원리부터"],
                         [(k, v) for k in OPTIONS for v in OPTIONS[k]]))
@@ -247,13 +257,27 @@ def turn(db, sid, text):
 인수는 안전하게 인용한 짧은 이름만. 자료나 대화 원문을 명령에 넣지 말 것. 도구가 없으면 저장을 주장하지 말 것."""
 
 
+def read_turn(sid, text):
+    # Try a consistent read first. New sessions, preferences and pending actions
+    # need the normal write path and must always see a fresh snapshot.
+    if (ROOT / "learn.db").exists():
+        with connect(readonly=True) as db:
+            row = session(db, sid)
+            if not profile(db)["follow"] and text.strip() not in STOP and not SETTING.fullmatch(text.strip()):
+                if row and row["active"]:
+                    return turn(db, sid, text)
+                if not TRIGGER.search(text):
+                    return ""
+    with connect() as db:
+        return turn(db, sid, text)
+
+
 def hook(host):
     data = json.load(sys.stdin)
     sid, prompt = data.get("session_id"), data.get("prompt")
     if not sid or not isinstance(sid, str) or not isinstance(prompt, str):
         return {}
-    with connect() as db:
-        ctx = turn(db, host+":"+sid, prompt)
+    ctx = read_turn(host+":"+sid, prompt)
     name = "BeforeAgent" if host == "gemini" else "UserPromptSubmit"
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": ctx}} if ctx else {}
 
@@ -358,13 +382,15 @@ def main():
             raise ValueError("파일 크기 초과")
         print(encode(save_test(json.loads(a.path.read_text(encoding="utf8")))))
         return
-    with connect() as db:
+    if a.action == "turn":
+        print(read_turn(a.sid, a.text))
+        return
+    readonly = a.action in ("profile", "status") and (ROOT / "learn.db").exists()
+    with connect(readonly=readonly) as db:
         if a.action == "prefer":
             prefer(db, a.key, a.value)
         if a.action in ("prefer", "profile"):
             print(encode(profile(db)))
-        elif a.action == "turn":
-            print(turn(db, a.sid, a.text))
         else:
             if a.action == "record":
                 record(db, a.sid, a.concept, a.outcome, a.step, a.event)
