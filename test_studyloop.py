@@ -1,0 +1,81 @@
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import studyloop as app
+
+
+class TestLoop(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        root = patch.object(app, 'ROOT', self.home / '.studyloop')
+        root.start()
+        self.addCleanup(root.stop)
+
+    def send(self, host, sid, text):
+        data = json.dumps(dict(session_id=sid, prompt=text))
+        return json.loads(subprocess.check_output(
+            [sys.executable, str(app.HERE), "hook", host], input=data, text=True,
+            env=dict(os.environ, HOME=str(self.home))))
+
+    def test_two_open_sessions(self):
+        self.assertFalse(self.send('claude', 'A', 'fix README'))
+        a = self.send('claude', 'A', '기말고사 공부')['hookSpecificOutput']
+        self.assertEqual(a['hookEventName'], 'UserPromptSubmit')
+        b = self.send('gemini', 'B', '경제학 복습')['hookSpecificOutput']
+        self.assertEqual(b['hookEventName'], 'BeforeAgent')
+        with app.connect() as db:
+            app.session(db, 'claude:A', 'biology')
+            app.record(db, 'claude:A', 'ATP', 'wrong', '세포호흡')
+            app.session(db, 'gemini:B', 'economics')
+            app.record(db, 'gemini:B', 'GDP', 'correct', '물가')
+        self.send('gemini', 'B', '앞으로 그림으로 해줘')
+        out = self.send('claude', 'A', '다음')['hookSpecificOutput']['additionalContext']
+        for item in ('간단한 도식', 'ATP', '세포호흡', 'v1'):
+            self.assertIn(item, out)
+        for item in ('GDP', '물가'):
+            self.assertNotIn(item, out)
+        self.send('claude', 'A', '공부 종료')
+        self.assertFalse(self.send('claude', 'A', '다음'))
+
+    def test_review_and_replay(self):
+        with app.connect() as db:
+            a = app.session(db,'A','국어')
+            b = app.session(db,'B','국어')
+            with patch('time.time', return_value=100):
+                app.record(db,'A','개념','correct','비공개','attempt1')
+                app.record(db,'A','개념','wrong','중복','attempt1')
+            with patch('time.time', return_value=86501):
+                self.assertTrue(app.snapshot(db,b)['recent'][0]['review'])
+                self.assertFalse(app.snapshot(db,b)['step'])
+                app.record(db,'B','개념','correct')
+            self.assertEqual(db.execute('SELECT due FROM practice ORDER BY id DESC').fetchone()[0], 86501+172800)
+            self.assertEqual(app.session(db, 'A')['step'], '비공개')
+            self.assertEqual(app.snapshot(db,a)['recent'][0]['result'], 'correct')
+
+    def test_profile(self):
+        data = dict(events=[dict(id='a',answer='x',ms=20)],preferences={'order':'example'},next='report')
+        self.assertEqual(app.save_test(data)['revision'],1)
+        self.assertEqual(app.save_test(data)['revision'],1)
+        with app.connect() as db:
+            app.prefer(db,'order','principle')
+            self.assertIn('원리 먼저',app.turn(db,'test','테스트 완료'))
+            self.assertFalse(app.profile(db)['follow'])
+        for bad in [None, {}, dict(data, preferences={'order':'bad'}), dict(data,events=[{}])]:
+            with self.assertRaises(ValueError):
+                app.save_test(bad)
+
+    def test_parallel(self):
+        commands = [('length','short'), ('format','diagram'), ('order','principle')]
+        procs = [subprocess.Popen([sys.executable, str(app.HERE),'prefer',*c],
+                 env=dict(os.environ,HOME=str(self.home)),stdout=subprocess.DEVNULL) for c in commands]
+        self.assertEqual([p.wait() for p in procs],[0]*3)
+        with app.connect() as db:
+            self.assertEqual(app.profile(db)['preferences'],dict(commands))

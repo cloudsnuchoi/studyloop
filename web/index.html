@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>StudyLoop · 나의 학습 설정</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#182941;--blue:#353fc4;--line:#dce1ea;--hint:#516079;--soft:#eef1ff}
+body{margin:0;background:#f5f6fa;color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header,main,footer{width:min(800px,92%);margin:auto}
+header,.row,nav,.logo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:90px}.logo{font-size:23px;letter-spacing:-1px;font-weight:800;gap:8px}
+small,footer,.muted{font-size:14px;color:var(--hint)}
+#clock{font-variant-numeric:tabular-nums;font-weight:600;color:var(--hint);font-size:14px}
+article{background:white;border:1px solid var(--line);border-radius:26px;padding:clamp(22px,5vw,48px);box-shadow:0 12px 38px #21365109}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3.7vw,33px);line-height:1.38;letter-spacing:-.045em;margin:14px 0}h1:focus{outline:none}h2{font-size:18px;margin:24px 0 10px}
+p{color:var(--hint);margin-bottom:14px}
+.tag{color:var(--blue);font-weight:750;font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #cfd6e3;background:white;border-radius:14px;padding:13px 18px;min-height:48px;font-weight:650;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:#f4f5ff;border-color:var(--blue)}
+button:focus-visible,summary:focus-visible{outline:3px solid #d16f15;outline-offset:3px}
+button[aria-pressed=true]{background:var(--soft);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);color:#252fa0}
+button.primary{background:var(--blue);color:white;border-color:transparent;padding-inline:26px}
+button.primary:hover:not(:disabled){background:#272d97}
+button:disabled{cursor:default;opacity:.48}
+nav{border-top:1px solid var(--line);margin-top:28px;padding-top:22px}
+#skip{border:none;color:var(--hint);font-size:14px;padding:8px}
+footer{text-align:center;padding:20px 0 28px}
+.hero{display:grid;align-items:center;grid-template-columns:1.25fr 1fr;gap:12px}
+.hero h1{font-size:clamp(32px,5vw,43px)}
+svg{display:block;max-width:100%;margin:auto}
+.strip,.scene{border-radius:16px;background:#f3f5fb;padding:18px;margin:20px 0}
+.strip{display:flex;gap:16px;align-items:center;font-size:15px}
+.strip b{color:var(--blue);white-space:nowrap}
+progress{appearance:none;display:block;border:none;border-radius:10px;background:var(--line);width:100%;height:6px;margin:10px 0 28px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--blue)}progress::-moz-progress-bar{background:var(--blue)}
+.choices{display:grid;gap:10px;margin-top:20px}
+.choices button{text-align:left;display:flex;align-items:center;gap:14px}
+.key{background:#eff1f7;border-radius:8px;padding:3px 10px;font-size:14px}
+[aria-pressed=true] .key{color:white;background:var(--blue)}
+.pair{grid-template-columns:1fr 1fr}
+.pair button{display:block;font-size:15px;font-weight:450}
+.pair strong{display:block;margin:10px 0;font-size:17px}
+#certainty{display:flex;gap:6px;flex-wrap:wrap}
+#certainty button{font-size:14px;padding:8px 13px;flex:1;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:285px;margin:12px auto}
+.grid>*{text-align:center;padding:8px;background:white;border:1px solid #c8d0e0;border-radius:10px;font-size:18px}
+.grid .lit{background:#343fc2;color:white;font-weight:bold}
+#seq{text-align:center;font-weight:700;min-height:30px}
+.center{text-align:center}
+.scene button{display:block;margin:10px auto}
+.error{color:#a33421;margin:16px 0}
+details{margin:18px 0}summary{cursor:pointer;color:var(--blue)}
+li{margin:6px 0}
+@media(max-width:610px){header{height:70px}.hero,.pair{grid-template-columns:1fr}.hero svg{grid-row:1;width:180px}.strip{align-items:start;flex-direction:column;gap:3px}.hero h1 br{display:none}article{border-radius:19px}.pair button{padding:12px}.pair strong{display:inline;margin-left:8px}.pair strong:after{content:"";display:block;margin-bottom:6px}nav{flex-wrap:wrap}.choices button{gap:9px}#certainty button{padding:6px}}
+</style>
+<header><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#353fc4"/><g fill="none" stroke-width="3.6" transform="rotate(-32 18 18)"><circle cx="13" cy="18" r="7" stroke="white"/><circle cx="23" cy="18" r="7" stroke="#97efce"/></g></svg>StudyLoop</div><div id="clock">학습 설정 · 첫 단계</div></header>
+<main><article id="app"></article><noscript>검사를 시작하려면 JavaScript를 켜 주세요.</noscript></main>
+<footer id="foot"></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),app=$('app'),offline=location.protocol==='file:',token=location.hash.slice(1);
+$('foot').textContent=offline?'파일 모드 · 결과는 이 기기에서 JSON으로 내려받아요.':'연결 모드 · 마지막에 선택한 결과를 연결된 StudyLoop에 저장해요.';
+const hero=`<svg viewBox="0 0 300 250" aria-hidden="true">
+<circle cx="150" cy="125" r="114" fill="#eef0ff"/>
+<ellipse cx="150" cy="125" rx="147" ry="60" transform="rotate(-30 150 125)" stroke="#868adc" fill="none" stroke-dasharray="5 5"/>
+<g transform="rotate(-9 150 125)" stroke-linejoin="round"><rect x="66" y="61" width="178" height="139" rx="15" fill="#2e338f"/><rect x="60" y="52" width="178" height="139" rx="15" fill="#434ade"/>
+<path d="M149 82Q115 60 74 72V172Q116 160 149 181Q185 160 224 172V72Q185 60 149 82" fill="white"/><path d="M149 82V180" stroke="#b7bdf0" stroke-width="3"/>
+<path d="M89 95L131 101M89 111L131 117M89 127L118 131" stroke="#878de9" stroke-width="6" stroke-linecap="round"/>
+<path d="M162 142L181 115L193 124L211 94" fill="none" stroke="#1e947b" stroke-width="6"/><circle cx="210" cy="95" r="8" fill="#66d5ac"/>
+<path d="M114 149H131V198L122 190L114 198" fill="#ffb854"/></g>
+<path d="M228 18Q231 44 255 45Q231 48 228 72Q225 48 201 45Q225 43 228 18" fill="#ffae41"/><circle cx="55" cy="183" r="13" fill="#69ddbb"/><circle cx="82" cy="32" r="6" fill="#444adc"/></svg>`;
+app.innerHTML=`<div class="hero"><div><span class="tag">나의 첫 학습 프로필</span><h1>어떻게 배우면<br> 더 편할까요?</h1><p>짧은 규칙을 배우고 도형과 그래프를 보며 나에게 맞는 설명 방식을 찾아봐요.</p></div>${hero}</div>
+<div class="strip"><b>20단계 · 약 10~15분</b><span>시간제한은 없어요. 모르는 문제는 건너뛰어도 돼요.</span></div>
+<p class="muted">선택한 답, 정오, 확신도와 문항별 시간을 기록해요. 시간은 점수에 반영하지 않아요. 결과는 대화를 시작할 때 쓸 임시 설정이며 지능 검사 결과가 아니에요. 새로고침하면 진행 내용이 사라져요.</p>
+<nav><small>선호 비교 → 짧은 실습 → 회상</small><button class="primary" id="start">시작하기 →</button></nav>`;
+const prefs={length:'short',format:'diagram',order:'example'},events=[];
+let i=0,started,mark,paused=0,hiddenAt=null,answer,confidence,solution,nextChoice,step,phase;
+function elapsed(){return (hiddenAt??performance.now())-paused}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)hiddenAt=performance.now();
+ else if(hiddenAt!==null){paused+=performance.now()-hiddenAt;hiddenAt=null}
+});
+function time(ms){let sec=Math.floor(ms/1000);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+function chart(bars){return `<svg viewBox="0 0 300 122" width="310" role="img" aria-label="${bars.map((n,k)=>'가나다라'[k]+' '+n).join(', ')}">${bars.map((n,k)=>`<g transform="translate(${k*75+37} 0)"><rect x="-19" y="${94-n*4}" width="38" height="${n*4}" fill="${k%2?'#28846e':'#5961d8'}" rx="4"/><text text-anchor="middle" y="${88-n*4}">${n}</text><text y="114" text-anchor="middle">${'가나다라'[k]}</text></g>`).join('')}</svg>`}
+const pair=(id,title,options)=>({id,title,options,pair:true,desc:'같은 내용을 담은 두 설명 중 더 편한 쪽을 골라요.'});
+const task=(id,title,desc,options,key,scene='')=>({id,title,desc,options,key,scene});
+const route='바람섬의 배는 아침에만 출발해요. 파란 표는 등대, 노란 표는 숲으로 가요. 안개가 끼면 표 색과 관계없이 모든 배가 항구에 머물러요.';
+const tasks=[
+pair('length','설명은 어느 정도가 좋나요?',[
+['short','핵심만','평균은 합계를 개수로 나눈 값이에요. 2와 6의 평균은 4예요.'],
+['detailed','과정까지','먼저 두 수 2와 6을 더하면 8이에요. 더한 수가 두 개니까 8을 2로 나눠요. 이렇게 구한 평균은 4예요.']]),
+pair('format','숫자를 어떻게 볼까요?',[
+['diagram','막대그래프',chart([4,10,6,8])],['text','문장','네 팀이 모은 별은 가 팀 4개, 나 팀 10개, 다 팀 6개, 라 팀 8개예요.']]),
+pair('order','어디에서 시작할까요?',[
+['principle','원리부터','한쪽이 두 배일 때 다른 쪽이 절반이면 두 양의 곱은 같아요. 같은 거리에서 속력이 두 배면 시간은 절반이에요.'],
+['example','사례부터','같은 거리에서 속력이 두 배면 걸리는 시간은 절반이에요. 한쪽이 두 배, 다른 쪽이 절반이면 곱은 같아요.']]),
+task('island','바람섬으로 가 볼까요?',route+' 뒤에서 다시 떠올려 볼게요.',['읽었어요'],null),
+task('island_check','맑은 아침, 노란 표로 갈 곳은?','앞에서 읽은 규칙을 떠올려 보세요.',['등대','숲','항구에 머문다'],1),
+{ id:'path',title:'숫자가 놓인 자리를 기억해요',memory:true },
+{ id:'path_again',title:'한 번 더 순서를 기억해요',memory:true },
+task('bars','두 팀의 합이 가장 큰 조합은?','한 팀씩 비교한 뒤 두 팀의 기록을 더해 보세요.',['가 + 나','나 + 라','다 + 라'],1,chart([6,12,9,10])),
+task('delta','가 팀이 나 팀을 앞서려면?','다른 팀의 기록은 그대로예요. 가 팀에 더 필요한 최소 정수 점수를 골라요.',['5점','6점','7점'],2,chart([6,12,9,10])),
+task('pattern','빈칸에 들어갈 도형은?','행마다 도형이 왼쪽으로 한 칸씩 이동하고 맨 앞 도형은 끝으로 돌아가요.',['●','▲','■'],0,'<div class="grid" aria-label="원 삼각형 사각형, 삼각형 사각형 원, 사각형 빈칸 삼각형">'+[...'●▲■▲■●■?▲'].map(x=>'<b>'+x+'</b>').join('')+'</div>'),
+task('lesson_a','두 단계 변환기를 배워요','숫자를 먼저 2배로 만들고 그다음 3을 더해요. 예를 들어 4를 넣으면 8을 거쳐 11이 나와요.',['다음으로'],null),
+task('apply_a','변환기에 7을 넣으면?','두 단계를 순서대로 적용해 보세요.',['17','20','13'],0),
+task('reverse_a','출력값이 21이라면 처음 숫자는?','앞의 변환기를 거꾸로 따라가 보세요.',['8','9','12'],1),
+task('lesson_b','새 기계의 규칙을 살펴봐요','두 예시에서 같은 화살표는 같은 연산을 뜻해요. 나중에 이 규칙을 다시 사용할 거예요.',['규칙을 확인했어요'],null,'<div class="center">2 → 6 → 4<br>5 → 15 → 13<br><b>입력 → 3배 → 2 빼기</b></div>'),
+task('apply_b','새 기계에 6을 넣으면?','방금 본 규칙을 사용하세요.',['12','16','20'],1),
+task('reverse_b','새 기계에서 22가 나왔어요','처음에 넣은 수를 찾아보세요.',['6','7','8'],2),
+task('bridge','어느 경로가 더 빠를까요?','각 구간의 이동 시간을 더해 비교해 보세요.',['마을 경유','호수 경유','같다'],1,'<div class="center">집 ─ 7분 ─ 마을 ─ 9분 ─ 학교<br>집 ─ 4분 ─ 호수 ─ 11분 ─ 학교</div>'),
+task('recall','바람섬의 파란 표를 기억하나요?','맑은 아침에 파란 표를 내면 어디로 갈까요?',['숲','항구에 머문다','등대'],2),
+task('exception','안개 낀 아침이라면?','노란 표와 파란 표를 한 장씩 가진 두 사람이 배를 기다리고 있어요.',['둘 다 항구에 남는다','각자 다른 곳으로 간다','한 명만 떠난다'],0),
+task('transfer','새 기계를 두 번 통과하면?','처음에는 3을 넣고, 나온 값을 다시 같은 기계에 넣어요. 마지막에 배운 기계를 떠올려 보세요.',['15','19','21'],1)
+];
+const previous=id=>events.find(e=>e.id===id)?.correct;
+const hints={island_check:['island',''],reverse_a:['apply_a','첫 기계는 2배 후 3을 더해요. 되돌릴 때는 3부터 빼요.'],reverse_b:['apply_b','새 기계는 3배 후 2를 빼요. 먼저 2를 더해 보세요.'],delta:['bars','같은 점수가 되려면 6점이 필요해요.'],exception:['recall','안개가 끼면 색보다 날씨 규칙이 먼저예요.']};
+function focusTitle(){app.querySelector('h1').focus();window.scrollTo(0,0)}
+function select(group,b){for(const el of $(group).querySelectorAll('button'))el.setAttribute('aria-pressed',String(el===b))}
+function memory(){
+ const count=i===5?4:previous('path')?5:3;
+ const cells=Array.from({length:9},(_,j)=>j+1);
+ for(let j=8;j>0;j--){const k=Math.floor(Math.random()*(j+1));[cells[j],cells[k]]=[cells[k],cells[j]]}
+ const path=cells.slice(0,count);
+ solution=path.join('');
+ $('memory').innerHTML=`<div class="grid">${Array.from({length:9},(_,j)=>{let n=path.indexOf(j+1)+1;return '<span class="'+(n?'lit':'')+'">'+(n||'·')+'</span>'}).join('')}</div><button id="hide">가리고 시작하기</button>`;
+ $('hide').onclick=()=>{
+ $('memory').innerHTML='<p class="center">1부터 순서대로 '+count+'칸을 눌러 주세요.</p><div class="grid">'+Array.from({length:9},(_,k)=>'<button data-cell="'+(k+1)+'">'+(k+1)+'</button>').join('')+'</div><div id="seq" role="status"></div><button id="undo">한 칸 되돌리기</button>';
+ let seq=[];
+ function redraw(){
+ answer=seq.join('')||null;
+ $('next').disabled=seq.length!==count;
+ $('seq').textContent=seq.join(' → ')||'선택한 칸이 여기에 표시돼요';
+ $('undo').disabled=!seq.length;
+ for(const b of app.querySelectorAll('[data-cell]')){
+ const used=seq.includes(b.dataset.cell);
+ b.disabled=used||seq.length===count;b.classList.toggle('lit',used)
+ }}
+ for(const b of app.querySelectorAll('[data-cell]'))b.onclick=()=>{seq.push(b.dataset.cell);redraw()};
+ $('undo').onclick=()=>{seq.pop();redraw()};redraw();app.querySelector('[data-cell]').focus()
+ }
+}
+function show(){
+ if(i===tasks.length)return report();
+ step=tasks[i];answer=null;confidence=null;solution=step.key==null?null:String(step.key);
+ const scored=step.memory||solution!==null;
+ const hint=hints[step.id];
+ app.dataset.step=step.id;
+ app.innerHTML=`<div class="row"><span class="tag">${i<3?'설명 선호':i<7?'기억과 순서':i<10?'관계 찾기':i<16?'미니 수업':'회상과 응용'}</span><small>${i+1} / 20</small></div>
+ <progress value="${i+1}" max="20" aria-label="검사 진행"></progress>
+ <h1 tabindex="-1">${step.title}</h1><p>${step.desc||'파란 칸의 위치와 순서를 기억하세요. 가린 뒤 같은 위치를 순서대로 누르면 돼요.'}</p>
+ ${hint&&previous(hint[0])===false?'<div class="strip">힌트 · '+hint[1]+'</div>':''}
+ ${step.scene?'<div class="scene">'+step.scene+'</div>':''}
+ ${step.memory?'<div class="scene" id="memory"></div>':'<div class="choices '+(step.pair?'pair':'')+'" id="answers">'+step.options.map((o,k)=>'<button aria-pressed="false" data-answer="'+(step.pair?o[0]:k)+'"><span class="key">'+('ABCD'[k])+'</span>'+(step.pair?'<strong>'+o[1]+'</strong>'+o[2]:o)+'</button>').join('')+'</div>'}
+ ${scored?'<h2>답에 얼마나 확신하나요? <small>선택 사항</small></h2><div id="certainty">'+['낮아요','중간','높아요'].map((s,k)=>'<button aria-pressed="false" data-confidence="'+[.25,.5,.9][k]+'">'+s+'</button>').join('')+'</div>':''}
+ <nav><button id="skip">건너뛰기</button><button id="next" class="primary" disabled>${i===19?'결과 보기':'다음'} →</button></nav>`;
+ if(step.memory)memory();
+ for(const b of app.querySelectorAll('[data-answer]'))b.onclick=()=>{answer=b.dataset.answer;select('answers',b);$('next').disabled=false};
+ for(const b of app.querySelectorAll('[data-confidence]'))b.onclick=()=>{confidence=confidence===Number(b.dataset.confidence)?null:Number(b.dataset.confidence);select('certainty',confidence===null?null:b)};
+ $('skip').onclick=()=>advance(true);$('next').onclick=()=>advance(false);
+ focusTitle();mark=elapsed()
+}
+function advance(skip){
+ if(!skip&&answer===null)return;
+ if(step.pair&&!skip)prefs[step.id]=answer;
+ events.push({id:step.id,answer:skip?'skip':answer,ms:Math.max(0,Math.round(elapsed()-mark)),correct:skip||solution===null?null:solution===answer,confidence:skip?null:confidence});
+ i++;show()
+}
+function report(){
+ clearInterval(phase);$('clock').textContent='소요 시간 '+time(elapsed()-started);
+ const scored=events.filter(e=>e.correct!==null),missed=scored.filter(e=>!e.correct),skips=events.filter(e=>e.answer==='skip').length;
+ const summary=[prefs.length==='short'?'핵심을 짧게':'풀이 과정까지',prefs.format==='diagram'?'도식과 함께':'문장으로',prefs.order==='example'?'사례부터':'원리부터'];
+ const advice=missed.some(e=>e.confidence===.9)?'확신했던 답 중에 다시 볼 문제가 있어요. 대화에서 이유를 먼저 설명해 보세요.':missed.length?'다음 대화에서 헷갈린 규칙을 예시 하나와 함께 확인해 보세요.':'다음에는 실제 시험 범위로 설명 방식을 점검해 보세요.';
+ app.dataset.step='result';
+ app.innerHTML=`<span class="tag">첫 프로필 · 임시 설정</span><h1 tabindex="-1">이렇게 공부를 시작해요</h1>
+ <div class="strip">${summary.map((s,k)=>s+(events[k].answer==='skip'?' (기본값)':'')).join(' · ')}</div>
+ <p>${scored.length?'채점한 '+scored.length+'문항 중 '+(scored.length-missed.length)+'개를 맞혔어요.':'채점한 문항이 없어요.'} 건너뛴 단계는 ${skips}개예요. ${advice}</p>
+ ${missed.length?'<details><summary>다시 볼 문제와 정답</summary><ul>'+missed.map(e=>{let t=tasks.find(x=>x.id===e.id);return '<li>'+t.title+' — '+(t.memory?'다음에 새 배열로 연습해요':t.options[t.key])+'</li>'}).join('')+'</ul></details>':''}
+ <h2>채팅으로 돌아가면 무엇을 할까요?</h2>
+ <div id="follow" class="choices">${[['study','시험 범위로 바로 공부하기'],['chat','대화로 설정 더 다듬기'],['report','결과부터 자세히 살펴보기']].map(([v,s],k)=>'<button data-next="'+v+'" aria-pressed="false"><span class="key">'+('ABC'[k])+'</span>'+s+'</button>').join('')}</div>
+ <nav><small>${offline?'CLI로 가져올 파일을 만들어요.':'선택한 답과 학습 설정을 저장해요.'}</small><button id="save" disabled class="primary">${offline?'JSON 내려받기':'결과 저장하기'}</button></nav><div id="status" role="status"></div>`;
+ for(const b of app.querySelectorAll('[data-next]'))b.onclick=()=>{nextChoice=b.dataset.next;select('follow',b);$('save').disabled=false};
+ $('save').onclick=save;focusTitle()
+}
+function download(){
+ const url=URL.createObjectURL(new Blob([JSON.stringify({events,preferences:prefs,next:nextChoice},null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='studyloop-result.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ $('status').textContent='다운로드한 studyloop-result.json을 StudyLoop CLI로 가져온 뒤 채팅에서 “완료”라고 보내세요.'
+}
+async function save(){
+ if(!nextChoice)return;
+ if(offline)return download();
+ const buttons=app.querySelectorAll('button');
+ buttons.forEach(b=>b.disabled=true);$('status').textContent='저장하고 있어요…';
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
+ try{
+ if(!token)throw Error();
+ const result=await fetch('/result',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({events,preferences:prefs,next:nextChoice}),signal:ctrl.signal});
+ if(!result.ok)throw Error();
+ $('status').innerHTML='<h2>저장했어요</h2>채팅으로 돌아가 “완료”라고 보내세요. 선택한 단계로 이어갈게요.';
+ $('save').textContent='저장 완료'
+ }catch{
+ buttons.forEach(b=>b.disabled=false);$('save').textContent='다시 저장';
+ $('status').innerHTML='<p class="error">'+(token?'저장을 확인하지 못했어요. 연결 상태나 링크 만료 여부를 확인해 주세요.':'연결 정보가 없어요. 채팅에서 받은 전체 링크를 확인해 주세요.')+' 이 화면을 닫기 전에 결과를 파일로 보관할 수 있어요.</p><button id="export">JSON 내려받기</button>';
+ $('export').onclick=download
+ }finally{clearTimeout(timeout)}
+}
+$('start').onclick=()=>{started=elapsed();$('clock').textContent='경과 0:00';phase=setInterval(()=>$('clock').textContent='경과 '+time(elapsed()-started),500);show()};
+</script>
+</html>
