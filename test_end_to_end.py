@@ -1,0 +1,96 @@
+import http.client
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+import studyloop as app
+import learning
+import cards
+import desk
+
+
+class Integration(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        root=patch.object(app,'ROOT',Path(t.name))
+        root.start()
+        self.addCleanup(root.stop)
+        with app.connect() as db:
+            app.session(db,'one','A')
+            app.session(db,'two','B')
+
+    def test_one_transaction(self):
+        with app.connect() as db:
+            initial=learning.stats(db,'A')
+            allocation=learning.assign(db,'one','A')
+        with self.assertRaises(RuntimeError):
+            with app.connect() as db:
+                app.record(db,'one','tax','wrong',assignment=allocation['id'])
+                raise RuntimeError('rollback')
+        with app.connect() as db:
+            self.assertEqual(learning.stats(db,'A'),initial)
+            self.assertEqual(cards.list_cards(db,'A'),[])
+            for _ in range(2):
+                app.record(db,'one','tax','wrong',assignment=allocation['id'],
+                           front='test?', back='answer',page=20,source='a.pdf')
+            state=desk.state(app,db,'A')
+            self.assertEqual(len(state['practice']),1)
+            self.assertEqual(len(state['stats']['history']),1)
+            self.assertEqual(len(state['cards']),1)
+            self.assertEqual(state['cards'][0]['page'],20)
+            self.assertEqual(state['cards'][0]['wrong'],1)
+            self.assertLess(state['stats']['weights'][allocation['strategy']],1/3)
+            self.assertEqual(desk.state(app,db,'B')['cards'],[])
+            self.assertNotIn('tax',str(learning.stats(db,'B')))
+            card=state['cards'][0]
+            for _ in range(2):
+                desk.action(db,'A',dict(op='rate',id=card['id'],rating='again',event='same-tap'))
+            self.assertEqual(learning.stats(db,'A'),state['stats'])
+
+    def test_only_current_session_can_grade_an_assignment(self):
+        with app.connect() as db:
+            key = learning.assign(db, 'one', 'A')['id']
+            with self.assertRaises(ValueError):
+                app.record(db, 'two', 'tax', 'correct', assignment=key)
+            for event in ['first', 'retry']:
+                app.record(db, 'one', 'tax', 'correct', assignment=key, event=event)
+            self.assertEqual(learning.stats(db,'A')['revision'], 1)
+            self.assertEqual(db.execute('SELECT count(*) FROM practice').fetchone()[0], 1)
+            stale = learning.assign(db, 'one', 'A')['id']
+            app.session(db, 'one', 'C')
+            app.session(db, 'one', 'A')
+            with self.assertRaises(ValueError):
+                app.record(db, 'one', 'tax', 'wrong', assignment=stale)
+
+    def test_loopback(self):
+        srv=app.LocalServer(('127.0.0.1',0),desk.Desk)
+        srv.addr,srv.token,srv.course,srv.app=f'127.0.0.1:{srv.server_port}','localtest','A',app
+        thread=threading.Thread(target=srv.serve_forever,daemon=True)
+        thread.start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        def post(data, path='/api', token='localtest', origin=None):
+            sock=http.client.HTTPConnection(srv.addr,timeout=4)
+            try:
+                sock.request("POST",path,body=data,headers={'Authorization':'Bearer '+token,
+                    'Origin':origin or 'http://'+srv.addr,'X-Filename':'sample.pdf'})
+                r=sock.getresponse()
+                return r.status,r.read()
+            finally:
+                sock.close()
+        request=b'{"op":"state"}'
+        self.assertEqual(post(request,token='bad')[0],403)
+        self.assertEqual(post(request,origin='https://elsewhere.invalid')[0],403)
+        self.assertEqual(post(b'hello','/pdf')[0],400)
+        self.assertEqual(post(request)[0],200)
+        pdf=b'%PDF-1.4\n%%EOF'
+        self.assertEqual(post(pdf,'/pdf')[0],200)
+        self.assertEqual(post(b'{"op":"pdf"}'),(200,pdf))
+        self.assertEqual(post(b'{"op":"experiment","enabled":false}')[0],200)
+        self.assertFalse(json.loads(post(request)[1])['stats']['enabled'])
+        with app.connect() as db:
+            self.assertIsNone(desk.state(app,db,'B')['pdf'])

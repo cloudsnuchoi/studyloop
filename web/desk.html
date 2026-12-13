@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>학습 데스크 · Studyloop</title>
+<style>
+:root{color-scheme:light;--ink:#152c2a;--muted:#516561;--line:#dbe6df;--paper:#fff;--wash:#eff4ee;--accent:#016653;--dark:#132e2b;--radius:20px}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f1;color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button,.button{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:42px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font-weight:650;text-decoration:none;cursor:pointer}
+button:hover,.button:hover{background:#eaf4ee}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:3px solid #078467;outline-offset:3px}
+.primary{background:var(--accent);border-color:var(--accent);color:white}
+.primary:hover{background:#004f40}
+[hidden]{display:none!important}
+.top{background:var(--dark);color:white}
+.top-inner{max-width:1600px;margin:auto;min-height:74px;padding:12px clamp(16px,3vw,44px);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:800;letter-spacing:-.025em}
+.mark{width:36px;height:36px;display:grid;place-items:center;background:#bfe9cc;color:var(--dark);border-radius:11px}
+.mark svg{width:22px}
+.top button{border-color:#61817a;background:transparent;color:white}
+.top button:hover{background:#264c45}
+main{max-width:1600px;margin:auto;padding:25px clamp(16px,3vw,44px) 48px}
+.intro{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,3vw,42px);line-height:1.16;letter-spacing:-.055em;overflow-wrap:anywhere}
+h2{font-size:19px;letter-spacing:-.035em}
+h3{font-size:16px;letter-spacing:-.02em}
+.eyebrow{color:var(--accent);font-size:12px;font-weight:800;margin-bottom:5px}
+.small,.muted{color:var(--muted)}
+.small{font-size:13px}
+.metrics{display:flex;gap:8px;flex-wrap:wrap}
+.metric{padding:7px 11px;border:1px solid var(--line);border-radius:9px;background:white;font-size:13px;color:var(--muted)}
+.metric strong{color:var(--ink);margin-left:5px;font-variant-numeric:tabular-nums}
+#status{margin:0 0 14px;padding:9px 13px;background:#e0eee6;border-radius:10px;overflow-wrap:anywhere}
+#status:empty{display:none}
+#status.error{background:#fae7e1;color:#822f22}
+.desk{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.panel{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 5px 18px #1b493009}
+.panel-head{padding:15px 17px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.pdf-panel{position:sticky;top:12px;overflow:hidden}
+#pdf-name{overflow-wrap:anywhere}
+.pdf-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+.pdf-tools form{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+input,textarea{border:1px solid #b9cbc1;border-radius:9px;background:white;padding:8px 10px;min-height:42px;min-width:0}
+#pdf-page{width:68px}
+.pdf-view{height:clamp(350px,69vh,880px);background:#e6eee6;display:grid;place-items:center}
+#pdf-frame{width:100%;height:100%;border:0;background:white}
+.pdf-empty{text-align:center;max-width:270px;padding:20px;color:var(--muted)}
+.pdf-empty svg{display:block;width:48px;margin:0 auto 13px;color:var(--accent)}
+.workspace{min-width:0;display:grid;gap:14px}
+.practice{padding:17px}
+.practice .panel-head{padding:0 0 12px}
+.study-card{position:relative;padding:clamp(17px,2.2vw,27px);min-height:168px;background:#eaf5ec;border:1px solid #d7e8db;border-radius:15px;overflow-wrap:anywhere}
+#front{font-size:clamp(19px,2.2vw,26px);line-height:1.35;font-weight:750;letter-spacing:-.035em}
+.preserve{white-space:pre-wrap;overflow-wrap:anywhere}
+#answer{border-top:1px solid #c9ddd0;margin-top:15px;padding-top:12px}
+.card-actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.ratings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.ratings button{padding-inline:3px}
+[data-rating=again]{color:#8c342b;background:#fff7f4}
+[data-rating=good]{color:#075848;background:#eaf5ec}
+details.panel{padding:0 16px}
+summary{min-height:52px;padding:13px 0;font-weight:750;cursor:pointer}
+details > :last-child{margin-bottom:15px}
+.rows{padding:0;margin:0;list-style:none;max-height:300px;overflow:auto}
+.row{padding:9px 0;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:9px}
+.row > div:first-child{min-width:0;overflow-wrap:anywhere}
+.row-actions{display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap}
+.row-actions button,.pdf-tools button,.pdf-tools .button{min-height:38px;padding:5px 9px;font-size:13px}
+.strategy{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+progress{width:100%;accent-color:var(--accent)}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:650}
+.toggle input{min-height:auto;width:19px;height:19px;accent-color:var(--accent)}
+.subhead{margin:12px 0 4px}
+dialog{width:min(520px,calc(100% - 28px));border:1px solid var(--line);border-radius:var(--radius);color:var(--ink);padding:21px;box-shadow:0 16px 64px #18352855}
+dialog::backdrop{background:#102d2999}
+#card-form{display:grid;gap:11px}
+#card-form label{display:grid;gap:3px;font-weight:650}
+textarea{width:100%;resize:vertical;min-height:70px}
+.dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+@media(max-width:900px){.desk{grid-template-columns:1fr}.pdf-panel{position:static}.pdf-view{height:clamp(280px,52vh,560px)}}
+@media(max-width:420px){.panel-head,.practice{padding-inline:12px}.pdf-tools{padding-inline:10px}.row{align-items:start}.row-actions{justify-content:end}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.5 4.8 6.5 4.3 3.5 5v13c3-.7 6-.2 8.5 1.5 2.5-1.7 5.5-2.2 8.5-1.5V5c-3.5-.7-6 .3-8.5 1.5Zm0 0v13M6.5 9l2.5.4m-2.5 3.1 2.5.4m6-3.5 2.5-.4m-2.5 3.9 2.5-.4"/></svg></span>Studyloop</div>
+  <button id="refresh" type="button">새로고침</button>
+</div></header>
+<main>
+  <div class="intro">
+    <div><p class="eyebrow">학습 데스크</p><h1 id="course">내 학습 공간</h1></div>
+    <div class="metrics" aria-label="학습 현황"><span class="metric">복습 대기 <strong id="due-count">—</strong></span><span class="metric">전체 카드 <strong id="card-count">—</strong></span><span class="metric">오답 카드 <strong id="wrong-count">—</strong></span></div>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div class="desk">
+    <section class="panel pdf-panel" aria-labelledby="pdf-title">
+      <div class="panel-head"><div><h2 id="pdf-title">학습 자료</h2><p id="pdf-name" class="small">PDF</p></div><button id="upload-pdf" type="button" disabled>PDF 올리기</button></div>
+      <input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden>
+      <div class="pdf-tools">
+        <form id="pdf-jump"><label for="pdf-page" class="small">PDF 실제 페이지</label><input id="pdf-page" type="number" min="1" step="1" value="1" required disabled><button id="jump" type="submit" disabled>이동</button></form>
+        <a id="pdf-open" class="button" target="_blank" rel="noopener" hidden>새 탭</a>
+        <a id="pdf-download" class="button" download hidden>다운로드</a>
+      </div>
+      <div class="pdf-view">
+        <div id="pdf-empty" class="pdf-empty">
+          <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h17l9 9v29H11zM28 5v10h9M17 24h14m-14 7h14m-14 6h8"/></svg>
+          <p id="pdf-message">자료를 불러오는 중입니다.</p>
+        </div>
+        <iframe id="pdf-frame" title="PDF 학습 자료 미리보기" hidden></iframe>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel practice" aria-labelledby="practice-title">
+        <div class="panel-head"><h2 id="practice-title">카드 연습</h2><button id="add-card" type="button" disabled>＋ 카드 추가</button></div>
+        <article class="study-card">
+          <p id="concept" class="eyebrow"></p>
+          <p id="front" class="preserve" tabindex="-1">학습 상태를 불러오는 중입니다.</p>
+          <div id="answer" hidden><h3>답</h3><p id="back" class="preserve" tabindex="-1"></p></div>
+        </article>
+        <div class="card-actions">
+          <button id="reveal" class="primary" type="button" hidden aria-controls="answer" aria-expanded="false">답 보기</button>
+          <button id="card-page" type="button" hidden></button>
+          <button id="edit-card" type="button" hidden>수정</button>
+        </div>
+        <div id="ratings" class="ratings" role="group" aria-label="복습 평가" hidden>
+          <button type="button" data-rating="again">다시</button><button type="button" data-rating="hard">어려움</button><button type="button" data-rating="good">좋음</button><button type="button" data-rating="easy">쉬움</button>
+        </div>
+      </section>
+
+      <details class="panel"><summary>오답과 최근 학습</summary>
+        <h3>오답 카드</h3><ul id="mistakes" class="rows"></ul>
+        <h3 class="subhead">최근 대화 연습</h3><ul id="practice-history" class="rows"></ul>
+      </details>
+      <details class="panel"><summary>카드 보관함 · Anki</summary>
+        <div class="card-actions"><button id="import-anki" type="button" disabled>Anki 가져오기</button><button id="export-anki" type="button" disabled>Anki 내보내기</button></div>
+        <input id="anki-file" type="file" accept=".txt,.tsv,text/plain,text/tab-separated-values" hidden>
+        <ul id="card-list" class="rows subhead"></ul>
+      </details>
+      <details class="panel"><summary>학습 실험과 전략</summary>
+        <label class="toggle"><input id="experiment" type="checkbox" role="switch" disabled>학습 실험 사용</label>
+        <p id="revision" class="small"></p>
+        <h3 class="subhead">전략별 가중치</h3><div id="weights"></div>
+        <h3 class="subhead">실험 기록</h3><ul id="experiment-history" class="rows"></ul>
+      </details>
+      <details class="panel"><summary>학습 프로필</summary><ul id="profile" class="rows"></ul></details>
+    </div>
+  </div>
+</main>
+<dialog id="card-dialog" aria-labelledby="editor-title">
+  <form id="card-form">
+    <h2 id="editor-title">카드 추가</h2>
+    <label>개념<input id="edit-concept" required></label>
+    <label>질문<textarea id="edit-front" required></textarea></label>
+    <label>답<textarea id="edit-back" required></textarea></label>
+    <label>PDF 실제 페이지 (선택)<input id="edit-page" type="number" min="1" step="1"></label>
+    <p id="editor-status" class="small" role="status"></p>
+    <div class="dialog-actions"><button id="preview-page" type="button" hidden>PDF 페이지 보기</button><button id="cancel-edit" type="button">취소</button><button id="save-card" class="primary" type="submit">저장</button></div>
+  </form>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1);
+const dateFormat = new Intl.DateTimeFormat('ko-KR', {dateStyle:'short', timeStyle:'short'});
+const numberFormat = new Intl.NumberFormat('ko-KR', {maximumFractionDigits:2});
+const strategyNames = {recall:'회상',contrast:'비교',worked:'풀이 예시',unknown:'미확인'};
+const outcomeNames = {correct:'정답',wrong:'오답',hint:'힌트',again:'다시',hard:'어려움',good:'좋음',easy:'쉬움'};
+const fileControls = ['upload-pdf','add-card','import-anki','export-anki','experiment'];
+let state, busy = false, selectedId = null, activeCard, revealed = false, editingId = null;
+let pdfBlob;
+let pdfURL = '', loadedPDF = null, pdfLoading = false, pdfPage = 1, pendingEvent;
+
+const arr = value => Array.isArray(value) ? value : [];
+const val = value => typeof value === 'string' ? value : '';
+const pageNumber = value => Number.isSafeInteger(value) && value > 0;
+const formatDate = value => Number.isFinite(value) && value > 0 && value < 8640000000000 ? dateFormat.format(value * 1000) : '—';
+const number = value => Number.isFinite(value) ? numberFormat.format(value) : '—';
+const percent = value => Number.isFinite(value) ? number(value * 100) + '%' : '—';
+const label = (names, key) => Object.prototype.hasOwnProperty.call(names,key) ? names[key] : val(key);
+const cards = () => arr(state?.cards);
+const due = card => !card.draft && Number.isFinite(card.due) && card.due <= Date.now() / 1000;
+const show = (id, visible) => { $(id).hidden = !visible; };
+function message(text, error = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('error', error);
+}
+function element(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content != null) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+async function request(path, headers, body) {
+  const response = await fetch(path, {method:'POST', redirect:'error', cache:'no-store', headers:{Authorization:'Bearer ' + token, ...headers}, body});
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw new Error('접속 권한을 확인해 주세요. 터미널에 표시된 전체 링크가 필요합니다.');
+    throw new Error('요청을 처리하지 못했습니다. (HTTP ' + response.status + ')');
+  }
+  return response;
+}
+function api(op, fields = {}) {
+  return request('/api', {'Content-Type':'application/json'}, JSON.stringify({op, ...fields}));
+}
+function updateControls() {
+  $('refresh').disabled = busy || !token;
+  for (const id of fileControls) $(id).disabled = busy || !state;
+  $('save-card').disabled = busy;
+  $('cancel-edit').disabled = busy;
+  $('reveal').disabled = busy;
+  $('edit-card').disabled = busy;
+  for (const button of document.querySelectorAll('[data-rating], .row-actions [data-mutate]')) button.disabled = busy;
+}
+async function run(action, success = '', onError) {
+  if (busy || !token) return;
+  busy = true;
+  updateControls();
+  message('처리 중입니다…');
+  try {
+    await action();
+    message(success);
+  } catch (error) {
+    const text = error instanceof TypeError ? '연결할 수 없습니다. 서버가 실행 중인지 확인해 주세요.' : error.message;
+    message(text, true);
+    if (onError) onError(text);
+  } finally {
+    busy = false;
+    updateControls();
+  }
+}
+async function updateState(response, {resetCard = false} = {}) {
+  const next = await response.json();
+  if (!next || !Array.isArray(next.cards)) throw new Error('학습 상태 응답을 읽을 수 없습니다.');
+  if (resetCard) {
+    selectedId = null;
+    revealed = false;
+  }
+  state = next;
+  render();
+}
+function render() {
+  $('course').textContent = val(state.course) || '내 학습 공간';
+  $('due-count').textContent = cards().filter(due).length;
+  $('card-count').textContent = cards().length;
+  $('wrong-count').textContent = cards().filter(card => card.wrong > 0).length;
+  $('pdf-name').textContent = val(state.pdf) || 'PDF';
+  $('experiment').checked = state.stats?.enabled === true;
+  $('revision').textContent = Number.isFinite(state.stats?.revision) ? '실험 버전 ' + state.stats.revision : '';
+  renderCard();
+  renderLists();
+  renderStrategies();
+  renderProfile();
+  updateControls();
+}
+function linked(card) {
+  return pdfURL && pageNumber(card?.page) && (!card.source || card.source === state.pdf);
+}
+function renderCard() {
+  const next = cards().find(card => card.id === selectedId) ||
+    cards().filter(due).sort((a,b) => a.due - b.due)[0];
+  if (next?.id !== activeCard?.id) revealed = false;
+  activeCard = next;
+  $('concept').textContent = next ? [val(next.concept), next.draft ? '초안' : ''].filter(Boolean).join(' · ') : '';
+  $('front').textContent = next ? val(next.front) : cards().length ? '지금 복습할 카드가 없습니다.' : '첫 카드를 추가해 보세요.';
+  $('back').textContent = next ? val(next.back) : '';
+  $('reveal').setAttribute('aria-expanded', String(revealed));
+  show('reveal', !!next && !revealed);
+  show('answer', !!next && revealed);
+  show('ratings', !!next && revealed && !next.draft);
+  show('edit-card', !!next);
+  show('card-page', !!linked(next));
+  $('card-page').textContent = next ? 'PDF ' + next.page + '쪽' : '';
+}
+function actionButton(text, handler, mutates = false) {
+  const button = element('button', text);
+  button.type = 'button';
+  if (mutates) button.dataset.mutate = '';
+  button.addEventListener('click', handler);
+  return button;
+}
+function row(title, detail, actions = []) {
+  const item = element('li', null, 'row');
+  const info = element('div');
+  info.append(element('strong', title));
+  if (detail) info.append(element('p', detail, 'small'));
+  item.append(info);
+  if (actions.length) {
+    const controls = element('div', null, 'row-actions');
+    controls.append(...actions);
+    item.append(controls);
+  }
+  return item;
+}
+function list(id, entries, empty) {
+  $(id).replaceChildren(...(entries.length ? entries : [element('li', empty, 'small')]));
+}
+function openPractice(card) {
+  selectedId = card.id;
+  revealed = false;
+  renderCard();
+  $('front').focus();
+}
+function cardRow(card, mistakes = false) {
+  const actions = [actionButton('연습', () => openPractice(card)), actionButton('수정', () => openEditor(card), true)];
+  if (linked(card)) actions.unshift(actionButton(card.page + '쪽', () => jumpPDF(card.page)));
+  const detail = [mistakes ? '오답 ' + card.wrong + '회' : card.draft ? '초안' : due(card) ? '복습 가능' : '다음 복습 ' + formatDate(card.due), val(card.source)].filter(Boolean);
+  if (mistakes) detail.push(card.last === 'correct' ? '이후 정답' : '다시 확인');
+  if (!card.draft && !mistakes) {
+    detail.push('난도 ' + number(card.difficulty) + '/10', '기억 안정성 ' + number(card.stability) + '일');
+    if (card.retrievability > 0) detail.push('추정 회상률 ' + percent(card.retrievability));
+  }
+  return row(val(card.concept) || val(card.front), detail.join(' · '), actions);
+}
+function renderLists() {
+  list('card-list', cards().map(card => cardRow(card)), '저장된 카드가 없습니다.');
+  list('mistakes', cards().filter(card => card.wrong > 0).sort((a,b) => b.wrong - a.wrong).map(card => cardRow(card, true)), '오답 카드가 없습니다.');
+  list('practice-history', [...arr(state.practice)].sort((a,b) => b.ts - a.ts).slice(0,20).map(item =>
+    row(val(item.concept), [label(outcomeNames,item.outcome),formatDate(item.ts),val(item.step),item.due > 0 ? '복습 ' + formatDate(item.due) : ''].filter(Boolean).join(' · '))), '아직 대화 연습 기록이 없습니다.');
+  list('experiment-history', [...arr(state.stats?.history)].sort((a,b) => b.ts - a.ts).slice(0,25).map(item =>
+    row(val(item.concept) || label(strategyNames,item.strategy), [
+      label(strategyNames,item.strategy),label(outcomeNames,item.outcome),label({practice:'연습',transfer:'응용',review:'복습'},item.kind),formatDate(item.ts),
+      Number.isFinite(item.before) && Number.isFinite(item.after) ? percent(item.before) + ' → ' + percent(item.after) : '',
+      Number.isFinite(item.probability) ? '선택 확률 ' + percent(item.probability) : ''
+    ].filter(Boolean).join(' · '))), '아직 실험 기록이 없습니다.');
+}
+function renderStrategies() {
+  const entries = Object.entries(state.stats?.weights || {});
+  $('weights').replaceChildren();
+  if (!entries.length) $('weights').append(element('p','가중치 정보가 없습니다.','small'));
+  for (const [strategy, weight] of entries) {
+    const name = label(strategyNames,strategy);
+    const track = element('div', null, 'strategy');
+    const bar = element('progress');
+    bar.max = 1;
+    bar.value = Number.isFinite(weight) ? weight : 0;
+    bar.setAttribute('aria-label', name + ' 가중치');
+    track.append(element('strong',name), bar, element('span',percent(weight)));
+    $('weights').append(track);
+    const score = state.stats?.scores?.[strategy];
+    if (score && Number.isFinite(score.n)) $('weights').append(element('p', name + ' 관측 ' + score.n + '회 · 보정 점수 ' + percent(score.mean), 'small'));
+  }
+}
+function renderProfile() {
+  const {preferences, assessment} = state.profile || {};
+  const names = {short:'짧게',detailed:'자세히',diagram:'도식',text:'글',example:'사례 먼저',principle:'원리 먼저',guided:'안내 받기',independent:'혼자 먼저'};
+  const rows = [];
+  const prefs = Object.values(preferences || {}).map(value => label(names,value));
+  if (prefs.length) rows.push(row('현재 선호',prefs.join(' · ')));
+  if (assessment) {
+    const axes = {S:'핵심', V:'도식', E:'사례', G:'안내'};
+    rows.push(row('첫 검사 · ' + assessment.code + ' ' + assessment.name,
+      Object.entries(assessment.first_percent).map(([k,v]) => axes[k] + ' ' + (v == null ? '미응답' : v+'%')).join(' · ')));
+  }
+  list('profile',rows,'저장된 학습 프로필이 없습니다.');
+}
+function syncPDF() {
+  const ready = !!pdfURL;
+  $('pdf-page').disabled = $('jump').disabled = !ready;
+  show('pdf-open', ready);
+  show('pdf-download', ready);
+  show('pdf-frame', ready);
+  show('pdf-empty', !ready);
+  $('pdf-message').textContent = pdfLoading ? 'PDF를 불러오는 중입니다.' :
+    state?.pdf ? 'PDF를 불러오지 못했습니다. 새로고침으로 다시 시도해 주세요.' :
+    'PDF를 올리면 카드에 연결된 페이지로 이동할 수 있습니다.';
+  if (ready) {
+    $('pdf-download').href = pdfURL;
+    $('pdf-download').download = val(state.pdf) || 'studyloop.pdf';
+  } else {
+    $('pdf-frame').removeAttribute('src');
+    $('pdf-open').removeAttribute('href');
+    $('pdf-download').removeAttribute('href');
+  }
+  renderCard();
+  renderLists();
+}
+function jumpPDF(page, focus = true) {
+  if (!pdfURL || !pageNumber(page)) return;
+  // Chrome may ignore fragment-only updates inside an existing PDF viewer.
+  if (focus) {
+    URL.revokeObjectURL(pdfURL);
+    pdfURL = URL.createObjectURL(pdfBlob);
+    $('pdf-download').href = pdfURL;
+  }
+  pdfPage = page;
+  $('pdf-page').value = page;
+  const url = pdfURL + '#page=' + page + '&zoom=75&navpanes=0';
+  $('pdf-open').href = url;
+  if ($('pdf-frame').getAttribute('src') !== url) $('pdf-frame').src = url;
+  if (focus) $('pdf-page').focus();
+}
+async function loadPDF(reload = false) {
+  const filename = val(state.pdf);
+  const samePDF = pdfURL && loadedPDF === filename;
+  if (samePDF && !reload) {
+    syncPDF();
+    return;
+  }
+  if (!filename && !pdfURL) {
+    syncPDF();
+    return;
+  }
+  const page = samePDF ? pdfPage : 1;
+  if (!samePDF) clearPDF();
+  pdfLoading = !!filename;
+  syncPDF();
+  if (!filename) return;
+  try {
+    const bytes = await (await api('pdf')).blob();
+    clearPDF();
+    pdfBlob = new Blob([bytes], {type:'application/pdf'});
+    pdfURL = URL.createObjectURL(pdfBlob);
+    loadedPDF = filename;
+    jumpPDF(page, false);
+  } finally {
+    pdfLoading = false;
+    syncPDF();
+  }
+}
+function clearPDF() {
+  if (pdfURL) URL.revokeObjectURL(pdfURL);
+  pdfURL = '';
+  loadedPDF = pdfBlob = null;
+}
+function openEditor(card) {
+  editingId = card?.id ?? null;
+  $('editor-title').textContent = editingId === null ? '카드 추가' : '카드 수정';
+  $('edit-concept').value = val(card?.concept);
+  $('edit-front').value = val(card?.front);
+  $('edit-back').value = val(card?.back);
+  $('edit-page').value = pageNumber(card?.page) ? card.page : !card && pdfURL ? pdfPage : '';
+  $('editor-status').textContent = '';
+  updatePreview();
+  $('card-dialog').showModal();
+}
+function updatePreview() {
+  show('preview-page', !!pdfURL && pageNumber($('edit-page').valueAsNumber));
+}
+function uniqueEvent() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2,'0')).join('');
+}
+function refresh() {
+  return run(async () => {
+    await updateState(await api('state'));
+    // A replacement may keep the same filename.
+    await loadPDF(true);
+  }, '', () => {
+    if (state) return;
+    $('front').textContent = '학습 상태를 불러오지 못했습니다.';
+    $('pdf-message').textContent = '연결을 확인한 뒤 새로고침해 주세요.';
+  });
+}
+$('refresh').addEventListener('click', refresh);
+$('pdf-jump').addEventListener('submit', event => {
+  event.preventDefault();
+  jumpPDF($('pdf-page').valueAsNumber);
+});
+$('upload-pdf').addEventListener('click', () => $('pdf-file').click());
+$('pdf-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  run(async () => {
+    const response = await request('/pdf', {'Content-Type':'application/pdf','X-Filename':encodeURIComponent(file.name)}, file);
+    await updateState(response);
+    await loadPDF(true);
+  }, 'PDF를 업데이트했습니다.');
+});
+$('card-page').addEventListener('click', () => jumpPDF(activeCard?.page));
+$('reveal').addEventListener('click', () => {
+  revealed = true;
+  renderCard();
+  $('back').focus();
+});
+$('edit-card').addEventListener('click', () => openEditor(activeCard));
+$('add-card').addEventListener('click', () => openEditor());
+$('cancel-edit').addEventListener('click', () => $('card-dialog').close());
+$('card-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('edit-page').addEventListener('input', updatePreview);
+$('preview-page').addEventListener('click', () => {
+  const page = $('edit-page').valueAsNumber;
+  if (pdfURL && pageNumber(page)) {
+    jumpPDF(page, false);
+    window.open(pdfURL + '#page=' + page, '_blank', 'noopener');
+  }
+});
+$('card-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const page = $('edit-page').valueAsNumber;
+  const fields = {concept:$('edit-concept').value.trim(),front:$('edit-front').value.trim(),back:$('edit-back').value.trim(),page:pageNumber(page) ? page : null};
+  if (!fields.concept || !fields.front || !fields.back) {
+    $('editor-status').textContent = '개념, 질문, 답을 모두 입력해 주세요.';
+    return;
+  }
+  if (editingId !== null) fields.id = editingId;
+  $('editor-status').textContent = '저장 중입니다…';
+  run(async () => {
+    await updateState(await api('card',fields));
+    $('card-dialog').close();
+  }, '카드를 저장했습니다.', text => { $('editor-status').textContent = text; });
+});
+$('ratings').addEventListener('click', event => {
+  const rating = event.target.closest('[data-rating]')?.dataset.rating;
+  if (!rating || !activeCard || !revealed || busy) return;
+  const id = activeCard.id;
+  if (pendingEvent?.id !== id || pendingEvent.rating !== rating) pendingEvent = {id,rating,event:uniqueEvent()};
+  run(async () => {
+    await updateState(await api('rate',pendingEvent), {resetCard:true});
+    pendingEvent = null;
+    $('front').focus();
+  }, '복습 결과를 기록했습니다.');
+});
+$('experiment').addEventListener('change', event => {
+  const enabled = event.target.checked;
+  run(async () => updateState(await api('experiment',{enabled})), '실험 설정을 저장했습니다.', () => {
+    $('experiment').checked = state.stats?.enabled === true;
+  });
+});
+$('import-anki').addEventListener('click', () => $('anki-file').click());
+$('anki-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) run(async () => updateState(await api('import',{text:await file.text()})), 'Anki 카드를 가져왔습니다.');
+});
+$('export-anki').addEventListener('click', () => {
+  run(async () => {
+    const url = URL.createObjectURL(await (await api('export')).blob());
+    const link = element('a');
+    link.href = url;
+    link.download = 'studyloop-anki.txt';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }, 'Anki 파일 다운로드를 요청했습니다.');
+});
+// Read newly graded chat attempts on return, preserving the open PDF and editor.
+window.addEventListener('focus', () => {
+  if (!state || busy || $('card-dialog').open) return;
+  run(async () => {
+    await updateState(await api('state'));
+    await loadPDF();
+  });
+});
+if (token) refresh();
+else {
+  updateControls();
+  $('front').textContent = '접속 링크를 확인해 주세요.';
+  $('pdf-message').textContent = '연결 후 PDF를 사용할 수 있습니다.';
+  message('터미널에 표시된 토큰 포함 링크로 다시 열어 주세요.', true);
+}
+</script>
+</body>
+</html>

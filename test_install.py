@@ -10,6 +10,9 @@ import tempfile
 import unittest
 
 
+EXTRA_ASSETS = ("cards.py", "learning.py", "desk.py", "web/desk.html")
+
+
 class InstallerTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -24,14 +27,28 @@ class InstallerTest(unittest.TestCase):
         (self.repo / "web/index.html").write_text("<title>study</title>")
         (self.repo / "studyloop.py").write_text(
             "import json,sys\nprint(json.dumps([sys.argv[1:],sys.stdin.read()]))\n")
+        for asset in EXTRA_ASSETS:
+            fixture = (f"# fixture for {asset}\ndef initialize(db):\n    pass\n"
+                       if asset.endswith(".py") else "<title>desk</title>\n")
+            (self.repo / asset).write_text(fixture)
         self.root = self.home / ".studyloop"
+        self.manifest = self.root / "installation.json"
         self.launcher = self.home / ".local/bin/studyloop"
         self.skill = self.home / ".agents/skills/studyloop/SKILL.md"
         self.claude = self.home / ".claude/settings.json"
         self.gemini = self.home / ".gemini/settings.json"
+        happy_dir = "Happy/Config" if sys.platform == "darwin" else "happy/config"
+        self.happy = self.home / happy_dir / "AGENTS.md"
 
-    def call(self, *args, fails=False):
-        result = subprocess.run([sys.executable, "-B", str(self.repo / "install.py"), *args],
+    def call(self, *args, fails=False, interpreter=None):
+        command = [sys.executable, "-B"]
+        if interpreter is not None:
+            # macOS may report the resolved executable when invoked through a symlink.
+            command.extend(["-c", "import runpy, sys\n"
+                            "sys.argv.pop(0)\n"
+                            "sys.executable = sys.argv.pop(0)\n"
+                            "runpy.run_path(sys.argv[0], run_name='__main__')\n", str(interpreter)])
+        result = subprocess.run([*command, str(self.repo / "install.py"), *args],
                                 env=self.env, cwd=self.home, capture_output=True, text=True)
         self.assertEqual(result.returncode != 0, fails, result)
         return result
@@ -82,7 +99,7 @@ class InstallerTest(unittest.TestCase):
 
     def test_real_hooks_share_profile(self):
         source = Path(__file__).resolve().parent
-        for asset in ("studyloop.py", "web/index.html"):
+        for asset in ("studyloop.py", "web/index.html", *EXTRA_ASSETS):
             shutil.copyfile(source / asset, self.repo / asset)
         self.call("--all")
 
@@ -106,9 +123,12 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(before, subprocess.check_output([self.launcher, "profile"], env=self.env))
 
     def test_detection_and_explicit_selection(self):
-        self.call("install", fails=True)
+        self.call("--host", "auto", fails=True)
         self.gemini.parent.mkdir()
         self.call()
+        self.assertFalse(self.gemini.exists())
+        self.call("doctor", "--standalone")
+        self.call("--host", "auto")
         self.assertTrue(self.gemini.exists())
         self.assertFalse(self.claude.exists())
         self.call("--host", "claude", "--codex", "--happy")
@@ -119,15 +139,86 @@ class InstallerTest(unittest.TestCase):
         self.call("doctor")
 
     def test_happy(self):
-        config = self.home / ("Happy/Config" if sys.platform=="darwin" else "happy/config") / "AGENTS.md"
-        config.parent.mkdir(parents=True)
-        config.write_text("Keep this")
+        self.happy.parent.mkdir(parents=True)
+        self.happy.write_text("Keep this")
         self.call()
+        self.assertEqual(self.happy.read_text(), "Keep this")
         self.call("--happy")
-        self.assertEqual(config.read_text().count("<!-- studyloop:start -->"),1)
+        self.assertEqual(self.happy.read_text().count("<!-- studyloop:start -->"), 1)
         self.call("doctor")
         self.call("uninstall")
-        self.assertEqual(config.read_text(),"Keep this")
+        self.assertEqual(self.happy.read_text(), "Keep this")
+
+    def test_standalone_file_ownership_and_uninstall(self):
+        self.call("doctor", "--standalone", fails=True)
+        self.call("--standalone", "--happy", fails=True)
+        self.call("--standalone")
+        self.call("doctor")
+        self.call("doctor", "--standalone")
+        self.assertFalse(self.happy.parent.exists())
+        self.assertFalse(self.skill.exists())
+        self.assertEqual(json.loads(self.manifest.read_text())["hosts"], {})
+        for asset in EXTRA_ASSETS:
+            self.assertEqual((self.root / asset).read_bytes(), (self.repo / asset).read_bytes())
+
+        self.call("uninstall", "--happy")
+        self.call("doctor", "--standalone")
+        (self.root / "cards.py").unlink()
+        self.call("doctor", "--standalone", fails=True)
+        self.call("--standalone")
+        desk = self.root / "web/desk.html"
+        desk.write_text("user changes")
+        self.call("doctor", "--standalone", fails=True)
+        self.assertIn("unmanaged or modified", self.call("--standalone", fails=True).stderr)
+        self.call("uninstall", "--standalone")
+        self.assertEqual(desk.read_text(), "user changes")
+        self.assertFalse(self.manifest.exists())
+        self.assertFalse(self.launcher.exists())
+        for asset in set(EXTRA_ASSETS) - {"web/desk.html"}:
+            self.assertFalse((self.root / asset).exists())
+        self.call("uninstall")
+
+    def test_standalone_upgrades_existing_hosts_without_touching_them(self):
+        old_python = Path(self.env["PATH"]) / "old-python"
+        old_python.symlink_to(sys.executable)
+        self.call("--happy", "--codex", "--gemini", interpreter=old_python)
+        host_paths = (self.happy, self.skill, self.gemini)
+        before = [(path.read_bytes(), path.stat().st_mtime_ns) for path in host_paths]
+        # Model a manifest written before the new files were part of the installer.
+        state = json.loads(self.manifest.read_text())
+        self.assertEqual(state["python"], str(old_python))
+        for asset in EXTRA_ASSETS:
+            (self.root / asset).unlink()
+            del state["files"][str(self.root.relative_to(self.home) / asset)]
+        self.manifest.write_text(json.dumps(state))
+
+        self.call("install", "--standalone")
+        self.call("doctor", "--standalone")
+        self.call("doctor")
+        self.assertEqual(json.loads(self.manifest.read_text())["hosts"], state["hosts"])
+        self.assertIn(str(old_python), self.launcher.read_text())
+        self.assertEqual([(path.read_bytes(), path.stat().st_mtime_ns) for path in host_paths], before)
+        self.assertFalse((self.root / "backups").exists())
+        self.call("uninstall", "--standalone", fails=True)
+
+        happy_config = self.happy.read_bytes()
+        self.happy.write_text("<!-- studyloop:end -->")
+        self.call()
+        self.call("doctor", "--standalone")
+        self.assertEqual(self.happy.read_text(), "<!-- studyloop:end -->")
+        self.happy.write_bytes(happy_config)
+        before = [(path.read_bytes(), path.stat().st_mtime_ns) for path in host_paths]
+
+        manifest = self.manifest.read_bytes()
+        old_python.unlink()
+        (self.repo / "cards.py").write_text("# pending update\n")
+        for args in ((), ("--standalone",), ("--gemini",)):
+            self.assertIn("Installed Python interpreter unavailable", self.call(*args, fails=True).stderr)
+        self.assertEqual(self.manifest.read_bytes(), manifest)
+        self.assertNotEqual((self.root / "cards.py").read_bytes(), (self.repo / "cards.py").read_bytes())
+        self.assertEqual([(path.read_bytes(), path.stat().st_mtime_ns) for path in host_paths], before)
+        self.call("--happy", "--codex", "--gemini")
+        self.call("doctor")
 
     def test_preflight_preserves_unrelated_files(self):
         self.gemini.parent.mkdir()

@@ -22,7 +22,7 @@ HAPPY = HOME / ("Happy" if sys.platform == "darwin" else "happy") / ("Config" if
 BEGIN = "<!-- studyloop:start -->"
 END = "<!-- studyloop:end -->"
 APP = ROOT / "studyloop.py"
-WEB = ROOT / "web/index.html"
+ASSETS = ("studyloop.py", "cards.py", "learning.py", "desk.py", "web/index.html", "web/desk.html")
 
 
 def read(path):
@@ -210,17 +210,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "doctor", "uninstall"),
                         nargs="?", default="install")
+    parser.add_argument("--standalone", action="store_true",
+                        help="operate on the user-level files without selecting hosts")
     parser.add_argument("--host", choices=(*HOSTS, "all", "auto"), action="append",
-                        dest="hosts", help="repeat to select hosts (default auto)")
+                        dest="hosts", help="repeat to select hosts, or use auto to detect hosts")
     for host in (*HOSTS, "all"):
         parser.add_argument("--" + host, action="append_const", const=host, dest="hosts")
     args = parser.parse_args()
+    if args.standalone and args.hosts:
+        parser.error("--standalone cannot be combined with host selection")
     action = args.action
     raw = read(MANIFEST)
     state = load(MANIFEST, raw, {"hosts": {}, "files": {}})
     hosts = state["hosts"]
     files = state["files"]
-    selected = set(args.hosts or ["auto"])
+    selected = set(args.hosts or ())
+    if not args.standalone and not args.hosts and action != "install":
+        selected.update(hosts)
     if "auto" in selected:
         selected.remove("auto")
         selected.update(hosts)
@@ -228,19 +234,27 @@ def main():
             selected.update(h for h in (*EVENTS, "codex") if (HOME / ("." + h)).is_dir() or shutil.which(h))
             if HAPPY.exists():
                 selected.add("happy")
+        if not selected and action == "install":
+            raise ValueError("No hosts detected. Use --standalone or specify a host.")
     if "all" in selected:
         selected = set(HOSTS)
     if action == "uninstall":
+        if args.standalone and hosts:
+            raise ValueError("Installed hosts still use the shared StudyLoop files.")
         selected.intersection_update(hosts)
-        if not selected:
+        if raw is None or (not selected and (hosts or args.hosts)):
             print("No matching installation.")
             return
-    if not selected:
-        raise ValueError("No hosts detected. Specify --gemini, --claude, --codex, --happy or --all.")
+    if action == "doctor" and raw is None:
+        raise ValueError("StudyLoop is not installed.")
     changes = []
     python = os.path.abspath(sys.executable)
-    if action == "install" and state.get("python", python) != python:
-        selected.update(hosts)
+    if action == "install" and hosts.keys() - selected:
+        # Unselected integrations may depend on this interpreter or the shared launcher.
+        python = state["python"]
+        if not os.access(python, os.X_OK):
+            raise ValueError(f"Installed Python interpreter unavailable: {python}. "
+                             "Select all installed hosts to migrate to another interpreter.")
     command = shlex.join([python, str(APP)])
     for host in sorted(selected):
         if host == "happy":
@@ -256,12 +270,13 @@ def main():
 
     paths = [SKILL] if "codex" in selected else []
     if action != "uninstall" or not hosts:
-        paths.extend([APP, WEB, LAUNCHER])
+        paths.extend(ROOT / asset for asset in ASSETS)
+        paths.append(LAUNCHER)
     if action == "install":
-        content = {APP: (SOURCE / "studyloop.py").read_bytes(),
-                   WEB: (SOURCE / "web/index.html").read_bytes(),
-                   LAUNCHER: f'#!/bin/sh\nexec {command} "$@"\n'.encode(),
-                   SKILL: skill(command)}
+        content = {ROOT / asset: (SOURCE / asset).read_bytes() for asset in ASSETS}
+        content[LAUNCHER] = f'#!/bin/sh\nexec {command} "$@"\n'.encode()
+        if "codex" in selected:
+            content[SKILL] = skill(command)
         state["python"] = python
     if action == "doctor" and not os.access(state["python"], os.X_OK):
         raise ValueError("Python interpreter unavailable. Reinstall.")
@@ -284,11 +299,15 @@ def main():
                 print("Kept modified file", path)
             files.pop(key, None)
     if action != "doctor":
-        changes.append((MANIFEST, raw, encode(state) if hosts else None, 0o600 if hosts else None, False))
+        keep_manifest = action == "install" or bool(hosts)
+        changes.append((MANIFEST, raw, encode(state) if keep_manifest else None,
+                        0o600 if keep_manifest else None, False))
         apply(changes)
-    print(action, "OK", ", ".join(sorted(selected)))
+    print(action, "OK", ", ".join(sorted(selected)) or "standalone")
     if action == "install":
-        print(f"Restart host sessions if needed. Launcher: {LAUNCHER}")
+        if selected:
+            print("Restart host sessions if needed.")
+        print(f"Launcher: {LAUNCHER}")
     if action == "uninstall":
         print("Learning data and backups preserved.")
 
