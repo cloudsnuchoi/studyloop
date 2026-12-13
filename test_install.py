@@ -138,6 +138,16 @@ class InstallerTest(unittest.TestCase):
         self.call("install")
         self.call("doctor")
 
+    def test_default_discovery_without_happy_config(self):
+        self.call()
+        self.call("doctor", "--skill")
+        self.assertFalse(self.happy.parent.exists())
+        text = self.skill.read_text()
+        for key in ("시험공부하자", "turn SESSION", "start SESSION", "--assignment"):
+            self.assertIn(key, text)
+        self.call("uninstall", "--skill")
+        self.assertFalse(self.skill.exists())
+
     def test_happy(self):
         self.happy.parent.mkdir(parents=True)
         self.happy.write_text("Keep this")

@@ -94,6 +94,18 @@ def _policy(scores, enabled):
     return weights, exploit
 
 
+def context(db, course):
+    """Read the effective distribution in the caller's current SQLite snapshot.
+
+    A course revision alone misses updates in other sessions and subjects.
+    Keep other-course exercise text out of model context.
+    """
+    enabled, revision = _course_state(db, course)
+    shared = db.execute("SELECT count(*) FROM learning_history WHERE evidence>0").fetchone()[0]
+    weights, _ = _policy(_scores(db, course), enabled)
+    return dict(shared_revision=shared, weights=weights, course_revision=revision, enabled=enabled)
+
+
 def stats(db, course):
     """Return selection weights, scores, local policy revision, and course history.
 
@@ -108,7 +120,9 @@ def stats(db, course):
         SELECT id, concept, strategy, outcome, kind, ts, before, after, probability
         FROM learning_history WHERE course=? ORDER BY ts DESC, id DESC
     """, (course,))]
-    return dict(weights=weights, scores=scores, revision=revision, enabled=enabled, history=history)
+    shared = db.execute("SELECT count(*) FROM learning_history WHERE evidence>0").fetchone()[0]
+    return dict(weights=weights, scores=scores, revision=revision, enabled=enabled,
+                shared_revision=shared, history=history)
 
 
 def set_enabled(db, course, enabled):

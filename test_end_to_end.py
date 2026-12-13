@@ -66,6 +66,27 @@ class Integration(unittest.TestCase):
             with self.assertRaises(ValueError):
                 app.record(db, 'one', 'tax', 'wrong', assignment=stale)
 
+    def test_other_subject_visible_on_next_turn_without_regrading(self):
+        with app.connect() as db:
+            first = learning.assign(db, 'one', 'A')
+        initial = app.read_turn('one', '시험공부하자')
+        self.assertIn('"shared_revision": 0', initial)
+        with app.connect() as db:
+            app.record(db, 'two', 'private_B', 'correct', strategy='worked')
+        reply = app.read_turn('one', '다음')
+        self.assertNotIn('private_B', reply)
+        self.assertIn('"shared_revision": 1', reply)
+        self.assertIn(first['id'], reply)
+        with app.connect() as db:
+            effective = learning.stats(db, 'A')
+            self.assertGreater(effective['weights']['worked'], 1/3)
+            self.assertIn(app.encode(effective['weights']), reply)
+            self.assertEqual(effective['revision'], 0)
+            self.assertEqual(learning.assign(db,'one','A'), first)
+            app.record(db,'one','a','correct',assignment=first['id'])
+            prompt = learning.assign(db,'one','A')
+            self.assertEqual(prompt['probability'],learning.stats(db,'A')['weights'][prompt['strategy']])
+
     def test_loopback(self):
         srv=app.LocalServer(('127.0.0.1',0),desk.Desk)
         srv.addr,srv.token,srv.course,srv.app=f'127.0.0.1:{srv.server_port}','localtest','A',app
