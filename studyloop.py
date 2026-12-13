@@ -1,5 +1,6 @@
 """StudyLoop. Single-user local study state and tutor context."""
 import argparse
+from contextlib import closing, contextmanager
 import hashlib
 import http.server
 import json
@@ -29,16 +30,22 @@ def encode(data):
     return json.dumps(data, ensure_ascii=False)
 
 
+@contextmanager
 def connect(readonly=False):
-    if readonly:
-        path = ROOT / "learn.db"
-        db = sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=4)
+    path = ROOT / "learn.db"
+    if not readonly:
+        ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = path.as_uri()+"?mode=ro" if readonly else path
+    with closing(sqlite3.connect(target, uri=readonly, timeout=4)) as db, db:
         db.row_factory = sqlite3.Row
-        db.execute("BEGIN")
-        return db
-    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = sqlite3.connect(ROOT / "learn.db", timeout=4)
-    db.row_factory = sqlite3.Row
+        if readonly:
+            db.execute("BEGIN")
+        else:
+            initialize(db)
+        yield db
+
+
+def initialize(db):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS profile(id INTEGER PRIMARY KEY, rev INTEGER, prefs TEXT,
         manual TEXT, follow TEXT);
@@ -50,7 +57,6 @@ def connect(readonly=False):
     CREATE TABLE IF NOT EXISTS tests(digest TEXT PRIMARY KEY, data TEXT, ts INTEGER);
     """)
     db.execute("BEGIN IMMEDIATE")
-    return db
 
 
 AXES = ("SD", "VT", "EP", "GI")
