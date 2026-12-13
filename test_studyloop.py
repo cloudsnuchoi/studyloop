@@ -118,6 +118,7 @@ class Adaptive(unittest.TestCase):
                 self.assertEqual(app.snapshot(db,other)['policy']['mode'],'baseline')
             self.assertEqual(state['policy']['attempts'],5)
             self.assertEqual(state['policy']['delayed'],0)
+            self.assertIn('미확인',state['policy']['retention'])
             self.assertNotIn('최소 힌트 후 다시 확인',app.turn(db,'A','다음'))
 
     def test_early_retry_does_not_shorten_interval(self):
