@@ -111,12 +111,23 @@ class InstallerTest(unittest.TestCase):
         self.call()
         self.assertTrue(self.gemini.exists())
         self.assertFalse(self.claude.exists())
-        self.call("--host", "claude", "--codex")
+        self.call("--host", "claude", "--codex", "--happy")
         self.call("doctor", "--all")
         self.launcher.chmod(0o600)
         self.call("doctor", fails=True)
         self.call("install")
         self.call("doctor")
+
+    def test_happy(self):
+        config = self.home / ("Happy/Config" if sys.platform=="darwin" else "happy/config") / "AGENTS.md"
+        config.parent.mkdir(parents=True)
+        config.write_text("Keep this")
+        self.call()
+        self.call("--happy")
+        self.assertEqual(config.read_text().count("<!-- studyloop:start -->"),1)
+        self.call("doctor")
+        self.call("uninstall")
+        self.assertEqual(config.read_text(),"Keep this")
 
     def test_preflight_preserves_unrelated_files(self):
         self.gemini.parent.mkdir()

@@ -79,3 +79,20 @@ class TestLoop(unittest.TestCase):
         self.assertEqual([p.wait() for p in procs],[0]*3)
         with app.connect() as db:
             self.assertEqual(app.profile(db)['preferences'],dict(commands))
+
+
+class Types(unittest.TestCase):
+    def test_all_codes(self):
+        import itertools
+        codes = set()
+        for answers in itertools.product(('1', '0'), repeat=4):
+            kind = app.classify([dict(id=k+'1', answer=v) for k,v in zip(app.OPTIONS,answers)])
+            codes.add(kind['code'])
+        self.assertEqual(len(codes),16)
+
+    def test_ties(self):
+        kind = app.classify([dict(id="length1", answer="0.75"),dict(id="length2", answer="1"),
+                             dict(id="format1", answer="0.5"),dict(id="order1", answer="skip")])
+        self.assertEqual(kind["first_percent"], dict(S=88,V=50,E=None,G=None))
+        self.assertEqual(kind["code"], 'SVEG')
+        self.assertEqual(len(kind['provisional']),3)
