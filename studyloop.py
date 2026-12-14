@@ -49,6 +49,19 @@ def connect(readonly=False):
         yield db
 
 
+@contextmanager
+def report_connection():
+    """Read a current installation without a write lock. Upgrade legacy stores once."""
+    if (ROOT / "learn.db").exists():
+        with connect(readonly=True) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if {"learning_history", "learning_courses", "cards", "cards_backfill"} <= tables:
+                yield db
+                return
+    with connect() as db:
+        yield db
+
+
 def initialize(db):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS profile(id INTEGER PRIMARY KEY, rev INTEGER, prefs TEXT,
@@ -442,7 +455,8 @@ def main():
     if a.action == "desk":
         return desk.serve(sys.modules[__name__],a.course,a.pdf,not a.no_browser)
     if a.action in ("weights", "experiment", "anki-import", "anki-export"):
-        with connect() as db:
+        connection = report_connection if a.action in ("weights", "anki-export") else connect
+        with connection() as db:
             if a.action == "anki-import":
                 if a.file.stat().st_size > desk.MAX_JSON:
                     raise ValueError("파일 크기 초과")

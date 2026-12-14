@@ -113,6 +113,14 @@ class Integration(unittest.TestCase):
         with patch('desk.Path.home', return_value=app.ROOT/'unrelated'), patch('desk.Path.cwd', return_value=folder.parent):
             self.assertIsNone(desk.single_attachment())
 
+    def test_reports_while_another_session_has_write_lock(self):
+        with app.connect() as db:
+            app.record(db, 'one', 'tax', 'wrong', strategy='worked', front='Q', back='A')
+        with app.connect(), patch.object(app, 'initialize', side_effect=AssertionError('write attempted')):
+            with app.report_connection() as reader:
+                self.assertEqual(learning.stats(reader, 'A')['revision'], 1)
+                self.assertIn('"Q"', cards.export_tsv(reader, 'A'))
+
     def test_loopback(self):
         srv=app.LocalServer(('127.0.0.1',0),desk.Desk)
         srv.addr,srv.token,srv.course,srv.app=f'127.0.0.1:{srv.server_port}','localtest','A',app
