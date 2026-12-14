@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import studyloop as app
+from test_onboarding import completed, assessment
 
 
 class TestLoop(unittest.TestCase):
@@ -26,6 +27,7 @@ class TestLoop(unittest.TestCase):
             env=dict(os.environ, HOME=str(self.home))))
 
     def test_two_open_sessions(self):
+        completed()
         self.assertFalse(self.send('claude', 'A', 'fix README'))
         a = self.send('claude', 'A', '기말고사 공부')['hookSpecificOutput']
         self.assertEqual(a['hookEventName'], 'UserPromptSubmit')
@@ -38,7 +40,7 @@ class TestLoop(unittest.TestCase):
             app.record(db, 'gemini:B', 'GDP', 'correct', '물가')
         self.send('gemini', 'B', '앞으로 그림으로 해줘')
         out = self.send('claude', 'A', '다음')['hookSpecificOutput']['additionalContext']
-        for item in ('간단한 도식', 'ATP', '세포호흡', 'v1'):
+        for item in ('간단한 도식', 'ATP', '세포호흡', 'v4'):
             self.assertIn(item, out)
         for item in ('GDP', '물가'):
             self.assertNotIn(item, out)
@@ -61,7 +63,7 @@ class TestLoop(unittest.TestCase):
             self.assertEqual(app.snapshot(db,a)['recent'][0]['result'], 'correct')
 
     def test_profile(self):
-        data = dict(events=[dict(id='a',answer='x',ms=20)],preferences={'order':'example'},next='report')
+        data = assessment()
         self.assertEqual(app.save_test(data)['revision'],1)
         self.assertEqual(app.save_test(data)['revision'],1)
         with app.connect() as db:
@@ -73,6 +75,7 @@ class TestLoop(unittest.TestCase):
                 app.save_test(bad)
 
     def test_read_without_writer_lock(self):
+        completed()
         with app.connect() as db:
             app.session(db,"reading","스터디")
         with app.connect() as writer:
@@ -81,6 +84,7 @@ class TestLoop(unittest.TestCase):
         self.assertIn("종료",app.read_turn("reading","공부 종료"))
 
     def test_brief_guidance_is_profile_specific(self):
+        completed()
         with app.connect() as db:
             app.session(db, "room", "통계학")
             app.prefer(db, "length", "short")

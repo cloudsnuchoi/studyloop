@@ -83,12 +83,13 @@ const hero=`<svg viewBox="0 0 300 250" aria-hidden="true">
 <path d="M114 149H131V198L122 190L114 198" fill="#ffb854"/></g>
 <path d="M228 18Q231 44 255 45Q231 48 228 72Q225 48 201 45Q225 43 228 18" fill="#ffae41"/><circle cx="55" cy="183" r="13" fill="#69ddbb"/><circle cx="82" cy="32" r="6" fill="#444adc"/></svg>`;
 app.innerHTML=`<div class="hero"><div><span class="tag">나의 첫 학습 프로필</span><h1>어떻게 배우면<br> 더 편할까요?</h1><p>짧은 규칙을 배우고 도형과 그래프를 보며 나에게 맞는 설명 방식을 찾아봐요.</p></div>${hero}</div>
-<div class="strip"><b>25단계</b><span>시간제한은 없어요. 답하기 어려운 문항은 건너뛰어도 돼요.</span></div>
+<div class="strip"><b>1 / 2 · 웹 진단 25단계</b><span>시간제한은 없어요. 답하기 어려운 문항은 건너뛰어도 돼요.</span></div>
 <p class="muted">처음 8문항에서 고른 답으로 16가지 학습 선호 유형 중 하나를 보여 드려요. 이 유형은 공부를 시작할 때 써 보는 설정이에요. IQ, 적성, MBTI는 측정하지 않아요. 선택한 답, 정오, 확신도와 문항별 시간을 기록해요. 시간은 점수에 반영하지 않아요. 새로고침하면 진행 내용이 사라져요.</p>
 <nav><small>선호 비교 → 짧은 실습 → 회상</small><button class="primary" id="start">시작하기 →</button></nav>`;
 const events=[];
 let prefs;
-let i=0,started,mark,paused=0,hiddenAt=null,answer,confidence,solution,nextChoice,step,phase;
+const nextChoice='chat';
+let i=0,started,mark,paused=0,hiddenAt=null,answer,confidence,solution,step,phase;
 function elapsed(){return (hiddenAt??performance.now())-paused}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)hiddenAt=performance.now();
@@ -223,15 +224,14 @@ function report(){
  const scored=events.filter(e=>e.correct!==null),missed=scored.filter(e=>!e.correct),skips=events.filter(e=>e.answer==='skip').length;
  const advice=missed.some(e=>e.confidence===.9)?'확신했던 답 중에 다시 볼 문제가 있어요. 대화에서 이유를 먼저 설명해 보세요.':missed.length?'다음 대화에서 헷갈린 규칙을 예시 하나와 함께 확인해 보세요.':'다음에는 실제 시험 범위로 설명 방식을 점검해 보세요.';
  app.dataset.step='result';
- app.innerHTML=`<span class="tag">나의 학습 선호</span><h1 tabindex="-1">이렇게 공부를 시작해요</h1>
+ app.innerHTML=`<span class="tag">나의 학습 선호</span><h1 tabindex="-1">웹 진단을 마쳤어요</h1>
  ${preferenceProfile()}
  <p class="muted">건너뛴 답은 비율에서 빼요. 양쪽이 같거나 답이 없는 항목은 첫 글자를 임시로 써요. 이 유형은 지금의 학습 선호를 보여 주며 IQ, 적성, MBTI는 측정하지 않아요.</p>
  <p>${scored.length?'채점한 '+scored.length+'문항 중 '+(scored.length-missed.length)+'개를 맞혔어요.':'채점한 문항이 없어요.'} 건너뛴 단계는 ${skips}개예요. ${advice}</p>
  ${missed.length?'<details><summary>다시 볼 문제와 정답</summary><ul>'+missed.map(e=>{let t=tasks.find(x=>x.id===e.id);return '<li>'+t.title+' — '+(t.memory?'다음에 새 배열로 연습해요':t.options[t.key])+'</li>'}).join('')+'</ul></details>':''}
- <h2>채팅으로 돌아가면 무엇을 할까요?</h2>
- <div id="follow" class="choices">${[['study','시험 범위로 바로 공부하기'],['chat','대화로 설정 더 다듬기'],['report','결과부터 자세히 살펴보기']].map(([v,s],k)=>'<button data-next="'+v+'" aria-pressed="false"><span class="key">'+('ABC'[k])+'</span>'+s+'</button>').join('')}</div>
- <nav><small>${offline?'CLI로 가져올 파일을 만들어요.':'선택한 답과 학습 설정을 저장해요.'}</small><button id="save" disabled class="primary">${offline?'JSON 내려받기':'결과 저장하기'}</button></nav><div id="status" role="status"></div>`;
- for(const b of app.querySelectorAll('[data-next]'))b.onclick=()=>{nextChoice=b.dataset.next;select('follow',b);$('save').disabled=false};
+ <h2>다음은 채팅 진단 두 문항이에요</h2>
+ <p>저장하면 첫 질문이 여기에 나타나요. 같은 채팅에서 두 가지를 확인하고 시험공부를 시작해요.</p>
+ <nav><small>${offline?'채팅에 전달할 파일을 만들어요.':'이 PC에 저장해요.'}</small><button id="save" class="primary">${offline?'JSON 내려받기':'저장하고 채팅 진단으로 →'}</button></nav><div id="status" role="status"></div>`;
  $('save').onclick=save;focusTitle()
 }
 function download(){
@@ -240,7 +240,7 @@ function download(){
  $('status').textContent='다운로드한 studyloop-result.json을 StudyLoop CLI로 가져온 뒤 채팅에서 “완료”라고 보내세요.'
 }
 async function save(){
- if(!nextChoice)return;
+
  if(offline)return download();
  const buttons=app.querySelectorAll('button');
  buttons.forEach(b=>b.disabled=true);$('status').textContent='저장하고 있어요…';
@@ -249,7 +249,10 @@ async function save(){
  if(!token)throw Error();
  const result=await fetch('/result',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({events,preferences:prefs,next:nextChoice}),signal:ctrl.signal});
  if(!result.ok)throw Error();
- $('status').innerHTML='<h2>저장했어요</h2>채팅으로 돌아가 “완료”라고 보내세요. 선택한 단계로 이어갈게요.';
+ const {onboarding} = await result.json();
+ $('status').innerHTML='<h2>저장 완료 · 채팅 진단 1 / 2</h2><p id="chat-question"></p><p>같은 채팅에 <strong>1</strong> 또는 <strong>2</strong>로 답해 주세요. 채팅에서 질문을 다시 보려면 “완료”라고 보내세요.</p>';
+ $('chat-question').textContent=onboarding.question;
+ $('status').scrollIntoView({block:'nearest'});
  $('save').textContent='저장 완료'
  }catch{
  buttons.forEach(b=>b.disabled=false);$('save').textContent='다시 저장';

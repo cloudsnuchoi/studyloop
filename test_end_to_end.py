@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import studyloop as app
+from test_onboarding import completed
 import learning
 import cards
 import desk
@@ -19,6 +20,7 @@ class Integration(unittest.TestCase):
         root=patch.object(app,'ROOT',Path(t.name))
         root.start()
         self.addCleanup(root.stop)
+        completed()
         with app.connect() as db:
             app.session(db,'one','A')
             app.session(db,'two','B')

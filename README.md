@@ -6,9 +6,9 @@ PC에서 시험공부를 한 문제씩 진행하는 로컬 튜터 도구입니�
 
 셸 사용이 가능한 Happy, Claude Code, Gemini CLI, Codex에 아래 한 줄을 보내세요.
 
-> https://github.com/cloudsnuchoi/studyloop 를 받아서 AGENTS.md대로 설치하고 적용해 줘.
+> https://github.com/cloudsnuchoi/studyloop 설치하고 적용해 줘.
 
-에이전트는 [설치와 수업 가이드](AGENTS.md)를 따릅니다. 기본 설치는 StudyLoop와 새 대화에서 쓸 사용자 스킬(~/.agents/skills/studyloop/SKILL.md)을 추가합니다. 새 방에서 “시험공부하자”로 시작하세요. Happy 앱과 설정을 수정하지 않습니다. 설치한 대화에서 자료를 올리고 “동양경제사 기말 준비하자. 워크벤치도 열어 줘”라고 해 보세요. 채팅창 옆에 브라우저를 두면 됩니다.
+에이전트는 반드시 [설치와 수업 가이드](AGENTS.md)를 따르세요. 설치 요청에 설치, doctor, 그리고 최초 onboard 링크 전달까지 포함됩니다. 기본 설치는 StudyLoop와 새 대화에서 쓸 사용자 스킬(~/.agents/skills/studyloop/SKILL.md)을 추가합니다. 설치 직후 같은 대화에서 웹 진단 링크를 열고 25단계를 저장하세요. 저장 화면에서 이어지는 첫 질문에 같은 채팅으로 1 또는 2를 답하면 두 번째 질문이 이어집니다. “완료”라고 보내도 채팅에서 첫 질문을 다시 볼 수 있습니다. 두 번째 답까지 저장하면 바로 공부를 시작합니다. 이후 같은 사용자 계정과 프로필의 새 방에서는 “시험공부하자”로 시작하세요. Happy 앱과 설정을 수정하지 않습니다. 설치한 대화에서 자료를 올리고 “동양경제사 기말 준비하자. 워크벤치도 열어 줘”라고 해 보세요. 채팅창 옆에 브라우저를 두면 됩니다.
 
 새 방에서 자동으로 호출되지 않으면 “설치된 ~/.local/bin/studyloop 로 동양경제사를 이어가자. start 후 매번 turn을 읽고 답마다 record로 기록해 줘”라고 하세요. 재설치는 필요 없습니다. 호스트가 실제로 명령을 실행해야 저장됩니다. 셸 권한이나 같은 PC의 파일 접근이 없는 웹 채팅에서는 자동 저장이 안 됩니다.
 
@@ -21,11 +21,12 @@ git clone https://github.com/cloudsnuchoi/studyloop.git
 cd studyloop
 python3 install.py --skill
 python3 install.py doctor --skill
-~/.local/bin/studyloop assess
-~/.local/bin/studyloop desk 동양경제사
+~/.local/bin/studyloop profile
 ```
 
-- 검사는 선택 사항입니다. 25단계를 끝내면 같은 PC에 결과가 저장됩니다. 채팅에 “완료”를 보내세요. 서버는 첫 저장 또는 45분 후 종료됩니다.
+- 웹 진단과 채팅 진단은 처음 한 번 필수입니다. 설치가 출력한 주소가 만료되면 `~/.local/bin/studyloop onboard`로 현재 단계를 재개합니다. 서버는 첫 저장 또는 45분 후 종료됩니다. 브라우저는 학생 대신 메시지를 보내지 않습니다. 첫 답을 채팅에 입력하면 됩니다.
+- 채팅은 웹 검사에서 가장 불확실한 축과 틀렸을 때 원하는 도움을 확인합니다. CLI에서는 profile 출력의 question에 답할 때 `~/.local/bin/studyloop calibrate KEY 1`처럼 현재 key와 선택한 번호(1 또는 2)를 입력합니다. 두 번째 질문은 새 key를 사용합니다. 웹 결과와 별도로 실제 수업 설정을 보관하고 기존 수동 설정은 우선합니다.
+- 기존 사용자는 25단계 기록이 있으면 채팅부터 이어갑니다. 재설치로 진단이 초기화되지 않습니다. 의도적으로 다시 진단하려면 assess를 실행합니다. 새 웹 결과를 저장하면 채팅 두 문항도 다시 진행합니다. 프로필 완성 후 `~/.local/bin/studyloop desk 동양경제사`로 학습 데스크를 열 수 있습니다.
 - 워크벤치는 최대 8시간 열립니다. 창을 닫은 후에도 터미널에서 Ctrl+C로 서버를 종료할 수 있습니다. 브라우저가 열리지 않으면 터미널에 표시된 주소 전체를 같은 PC에서 엽니다.
 - 업데이트는 저장소에서 `git pull --ff-only` 후 설치와 doctor를 반복합니다. 제거는 `python3 install.py uninstall --skill`입니다. 다른 연동이 있으면 공용 실행 파일은 유지합니다. 저장한 학습 데이터는 유지합니다.
 - 이전 버전에서 별도로 등록한 훅은 그대로 둡니다. 기존 통합 옵션은 `python3 install.py --help`로 확인하세요. 스킬 없이 CLI만 설치하려면 --standalone을 사용하세요. 이 경우 새 방 자동 발견은 지원하지 않습니다.

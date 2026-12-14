@@ -48,7 +48,7 @@ class InstallerTest(unittest.TestCase):
                             "sys.argv.pop(0)\n"
                             "sys.executable = sys.argv.pop(0)\n"
                             "runpy.run_path(sys.argv[0], run_name='__main__')\n", str(interpreter)])
-        result = subprocess.run([*command, str(self.repo / "install.py"), *args],
+        result = subprocess.run([*command, str(self.repo / "install.py"), *args, "--no-launch"],
                                 env=self.env, cwd=self.home, capture_output=True, text=True)
         self.assertEqual(result.returncode != 0, fails, result)
         return result
