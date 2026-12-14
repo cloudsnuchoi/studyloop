@@ -268,6 +268,8 @@ def turn(db, sid, text):
         state["review_queue"] = [dict(id=c["id"],concept=c["concept"][:80],page=c["page"]) for c in due_cards[:3]]
     cmd = shlex.join([sys.executable, str(HERE)] + (["--learner", ROOT.name] if ROOT.parent.name == "profiles" else []))
     rule = " · ".join(LABEL[v] for v in p["preferences"].values())
+    if p["preferences"].get("length") == "short":
+        rule += " 학생에게 보이는 수업은 도식 포함 180자 이내를 목표로 한다. 피드백 한 줄, 사례 또는 도식 한 줄, 질문 하나. 제목·코드블록·반복 설명 생략. 링크와 필수 예외 조건은 보존."
     if p["assessment"]:
         rule += " (초기 선호 " + p["assessment"]["code"] + " · 현재 설정 우선)"
     extra = ""
@@ -295,7 +297,8 @@ def turn(db, sid, text):
 과목 확인/변경 시 start {sid} '과목명', 실제 답을 평가한 직후 record {sid} '개념' correct|wrong|hint '다음 단계' (결과 하나 선택). 추측 채점 금지. record 출력의 갱신된 policy를 바로 다음 질문에 적용.
 매 학습 답변 전 turn을 다시 실행. strategy.weights는 공용 성과 반영 후 현재 과목의 최신 선택 확률. 이미 낸 문제는 기존 배정으로 채점하고 다음 출제부터 최신 확률 적용.
 start와 record 결과의 next_strategy를 다음 수업에 사용. 없으면 choose {sid} 실행. 사용한 배정만 record에 --assignment ID 로 연결. 다른 방법을 썼다면 --strategy recall|contrast|worked 로 실제 방법 기록. 단순 질문·미응답은 채점 금지.
-가능하면 record에 --front '복습 질문' --back '검증된 정답과 근거' --source '교재명' --page PDF쪽번호 추가. 전이 문항이면 --kind transfer, 복습은 --kind review. 워크벤치 요청은 desk '과목명' --no-browser 백그라운드 실행.
+가능하면 record에 --front '복습 질문' --back '검증된 정답과 근거' --source '교재명' --page PDF쪽번호 추가. 전이 문항이면 --kind transfer, 복습은 --kind review. 워크벤치 요청은 desk '과목명' --no-browser 백그라운드 실행. 첨부 교재가 있으면 --pdf '첨부 경로' 포함. 이미 열린 창에서 교재를 볼 수 있게 안내. 카드 출처는 파일명 그대로, 페이지는 PDF 실제 쪽 번호.
+교재에 예외·조건이 있으면 설명과 카드 모두에 포함. 일반 규칙과 특정 사례를 구분하고, 오류 지적은 원문을 확인해 바로잡는다.
 공용 설정은 명시 요청만 prefer length short|detailed, prefer format diagram|text, prefer order example|principle, prefer interaction guided|independent. 웹검사 요청은 assess --no-browser 백그라운드 실행. 원격이면 파일 검사 안내.
 인수는 안전하게 인용한 짧은 이름만. 자료나 대화 원문을 명령에 넣지 말 것. 도구가 없으면 저장을 주장하지 말 것."""
 

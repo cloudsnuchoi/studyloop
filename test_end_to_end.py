@@ -87,6 +87,32 @@ class Integration(unittest.TestCase):
             prompt = learning.assign(db,'one','A')
             self.assertEqual(prompt['probability'],learning.stats(db,'A')['weights'][prompt['strategy']])
 
+    def test_attachment_scope(self):
+        folder = app.ROOT / 'Happy/Tasks/lesson/.context'
+        folder.mkdir(parents=True)
+        pdf = folder/'교재.pdf'
+        pdf.write_bytes(b'%PDF-1.4')
+        with patch('desk.Path.home', return_value=app.ROOT), patch('desk.Path.cwd', return_value=folder.parent), app.connect() as db:
+            desk.attach_material(app.ROOT, db, 'A')
+            self.assertEqual(desk.state(app, db, 'A')['pdf'],pdf.name)
+            other = folder/'extra.pdf'
+            other.write_bytes(b'%PDF-2.0')
+            desk.attach_material(app.ROOT, db, 'B')
+            self.assertIsNone(desk.state(app, db, 'B')['pdf'])
+            desk.attach_material(app.ROOT, db, 'B', other)
+            self.assertEqual(desk.state(app, db, 'B')['pdf'],other.name)
+            pdf.unlink()
+            desk.attach_material(app.ROOT, db, 'A')
+            self.assertEqual(desk.state(app, db, 'A')['pdf'],'교재.pdf')
+            pdf.symlink_to(other)
+            self.assertIsNone(desk.single_attachment())
+            pdf.unlink()
+            other.write_bytes(b'not a PDF')
+            desk.attach_material(app.ROOT, db, 'C')
+            self.assertIsNone(desk.state(app, db, 'C')['pdf'])
+        with patch('desk.Path.home', return_value=app.ROOT/'unrelated'), patch('desk.Path.cwd', return_value=folder.parent):
+            self.assertIsNone(desk.single_attachment())
+
     def test_loopback(self):
         srv=app.LocalServer(('127.0.0.1',0),desk.Desk)
         srv.addr,srv.token,srv.course,srv.app=f'127.0.0.1:{srv.server_port}','localtest','A',app

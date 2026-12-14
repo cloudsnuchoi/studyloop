@@ -80,6 +80,14 @@ class TestLoop(unittest.TestCase):
         self.assertIn("짧은 글",app.read_turn("reading","앞으로 글로 해줘"))
         self.assertIn("종료",app.read_turn("reading","공부 종료"))
 
+    def test_brief_guidance_is_profile_specific(self):
+        with app.connect() as db:
+            app.session(db, "room", "통계학")
+            app.prefer(db, "length", "short")
+            self.assertIn('180자', app.turn(db, "room", "다음"))
+            app.prefer(db, "length", "detailed")
+            self.assertNotIn('180자', app.turn(db, "room", "다음"))
+
     def test_parallel(self):
         commands = [('length','short'), ('format','diagram'), ('order','principle')]
         procs = [subprocess.Popen([sys.executable, str(app.HERE),'prefer',*c],

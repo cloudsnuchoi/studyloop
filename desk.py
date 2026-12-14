@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import secrets
 import sqlite3
+import sys
 import time
 from urllib.parse import unquote
 import webbrowser
@@ -138,14 +139,46 @@ class Desk(http.server.BaseHTTPRequestHandler):
             self.reply({"error":"저장소를 확인한 뒤 다시 시도하세요."},503)
 
 
+def single_attachment():
+    """Only a single, regular attachment in the current Happy task is unambiguous."""
+    here = Path.cwd().resolve()
+    if here.parent not in (Path.home().resolve()/'Happy/Tasks', Path.home().resolve()/'happy/tasks'):
+        return None
+    folder = here/'.context'
+    if folder.is_symlink() or not folder.is_dir():
+        return None
+    candidates = [f for f in folder.iterdir() if f.suffix.lower()=='.pdf']
+    if len(candidates) != 1:
+        return None
+    item = candidates[0]
+    if not item.is_symlink() and item.is_file():
+        return item
+    return None
+
+
+def attach_material(root, db, course, pdf=None):
+    explicit = pdf is not None
+    if not explicit and db.execute("SELECT 1 FROM materials WHERE course=?", (course,)).fetchone():
+        return
+    try:
+        if not explicit:
+            pdf = single_attachment()
+        if pdf is None:
+            return
+        if pdf.stat().st_size > MAX_PDF:
+            raise ValueError("PDF는 80MB까지 지원합니다.")
+        load_pdf(root, db, course, pdf.name, pdf.read_bytes())
+    except (ValueError, OSError):
+        if explicit:
+            raise
+        print("첨부 자료를 열지 못했습니다. 워크벤치에서 PDF를 선택하세요.", file=sys.stderr)
+
+
 def serve(app,course,pdf=None,browser=True):
     if not course.strip() or len(course)>80:
         raise ValueError("과목 이름 오류")
     with app.connect() as db:
-        if pdf:
-            if pdf.stat().st_size > MAX_PDF:
-                raise ValueError("PDF는 80MB까지 지원합니다.")
-            load_pdf(app.ROOT,db,course,pdf.name,pdf.read_bytes())
+        attach_material(app.ROOT, db, course, pdf)
     with app.LocalServer(("127.0.0.1",0),Desk) as srv:
         srv.addr="127.0.0.1:%d"%srv.server_port
         srv.token=secrets.token_urlsafe(32)
