@@ -35,6 +35,8 @@ _EXPLORATION = 0.18
 def initialize(db):
     """Create policy tables idempotently, without importing legacy practice."""
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS delivery(
+            id INTEGER PRIMARY KEY, assigned TEXT, support TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS learning_courses(
             course TEXT PRIMARY KEY, enabled INTEGER NOT NULL, revision INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS learning_pending(
@@ -120,6 +122,13 @@ def stats(db, course):
         SELECT id, concept, strategy, outcome, kind, ts, before, after, probability
         FROM learning_history WHERE course=? ORDER BY ts DESC, id DESC
     """, (course,))]
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='delivery'").fetchone():
+        details = {r[0]:r for r in db.execute("""SELECT d.id,d.assigned,d.support,h.evidence
+            FROM delivery d JOIN learning_history h ON h.id=d.id WHERE h.course=?""",(course,))}
+        for item in history:
+            detail = details.get(item["id"])
+            if detail and detail[1] is not None:
+                item.update(assigned=detail[1], support=detail[2], credited=bool(detail[3]))
     shared = db.execute("SELECT count(*) FROM learning_history WHERE evidence>0").fetchone()[0]
     return dict(weights=weights, scores=scores, revision=revision, enabled=enabled,
                 shared_revision=shared, history=history)
@@ -182,7 +191,7 @@ def _evidence(db, practice, kind):
     return 0.35
 
 
-def observe(db, practice_id, strategy=None, kind="practice", assignment=None):
+def observe(db, practice_id, strategy=None, kind="practice", assignment=None, *, support="none"):
     """Log a practice row once and consume a matching pending prompt, if any.
 
     Pass an assignment ID or the dictionary returned by assign to require a
@@ -201,19 +210,23 @@ def observe(db, practice_id, strategy=None, kind="practice", assignment=None):
     if practice is None or practice["outcome"] not in _REWARDS:
         raise ValueError("A graded practice record is required")
 
+    assigned = None
     sid, course = practice["sid"], practice["course"]
     row = _pending(db, sid, course)
     assignment_id = assignment["id"] if isinstance(assignment, dict) else assignment
     probability = None
     if row and practice_id > row["after_id"] and (assignment is None or assignment_id == row["id"]):
-        if assignment_id is not None and strategy is None:
-            strategy = row["strategy"]
+        if assignment_id is not None:
+            assigned = row["strategy"]
         if assignment_id is not None and strategy == row["strategy"]:
             probability = row["probability"]
         db.execute("DELETE FROM learning_pending WHERE id=?", (row["id"],))
 
     enabled, _ = _course_state(db, course)
-    evidence = _evidence(db, practice, kind) if enabled and strategy else 0.0
+    # Allocation proves which question was pending, never how it was taught.
+    db.execute("INSERT INTO delivery VALUES(?,?,?)", (practice_id, assigned, support))
+    eligible = enabled and strategy and support in ("none", "hint")
+    evidence = _evidence(db, practice, kind) if eligible else 0.0
     before = _policy(_scores(db, course), enabled)[0][strategy] if strategy else 0.0
     outcome = practice["outcome"]
     db.execute("""

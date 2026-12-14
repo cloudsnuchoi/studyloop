@@ -31,13 +31,13 @@ class Integration(unittest.TestCase):
             allocation=learning.assign(db,'one','A')
         with self.assertRaises(RuntimeError):
             with app.connect() as db:
-                app.record(db,'one','tax','wrong',assignment=allocation['id'])
+                app.record(db,'one','tax','wrong',assignment=allocation['id'],strategy=allocation['strategy'],support='none')
                 raise RuntimeError('rollback')
         with app.connect() as db:
             self.assertEqual(learning.stats(db,'A'),initial)
             self.assertEqual(cards.list_cards(db,'A'),[])
             for _ in range(2):
-                app.record(db,'one','tax','wrong',assignment=allocation['id'],
+                app.record(db,'one','tax','wrong',assignment=allocation['id'],strategy=allocation['strategy'],support='none',
                            front='test?', back='answer',page=20,source='a.pdf')
             state=desk.state(app,db,'A')
             self.assertEqual(len(state['practice']),1)
@@ -55,11 +55,12 @@ class Integration(unittest.TestCase):
 
     def test_only_current_session_can_grade_an_assignment(self):
         with app.connect() as db:
-            key = learning.assign(db, 'one', 'A')['id']
+            q = learning.assign(db, 'one', 'A')
+            key = q['id']
             with self.assertRaises(ValueError):
                 app.record(db, 'two', 'tax', 'correct', assignment=key)
             for event in ['first', 'retry']:
-                app.record(db, 'one', 'tax', 'correct', assignment=key, event=event)
+                app.record(db, 'one', 'tax', 'correct', assignment=key, event=event,strategy=q['strategy'],support='none',cue='없음',key='세금')
             self.assertEqual(learning.stats(db,'A')['revision'], 1)
             self.assertEqual(db.execute('SELECT count(*) FROM practice').fetchone()[0], 1)
             stale = learning.assign(db, 'one', 'A')['id']
@@ -85,7 +86,7 @@ class Integration(unittest.TestCase):
             self.assertIn(app.encode(effective['weights']), reply)
             self.assertEqual(effective['revision'], 0)
             self.assertEqual(learning.assign(db,'one','A'), first)
-            app.record(db,'one','a','correct',assignment=first['id'])
+            app.record(db,'one','a','correct',assignment=first['id'],strategy=first['strategy'],support='none',cue='없음',key='답')
             prompt = learning.assign(db,'one','A')
             self.assertEqual(prompt['probability'],learning.stats(db,'A')['weights'][prompt['strategy']])
 

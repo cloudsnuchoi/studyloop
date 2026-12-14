@@ -12,6 +12,7 @@ import shlex
 import sqlite3
 import sys
 import time
+import unicodedata
 import webbrowser
 
 import cards
@@ -223,8 +224,21 @@ def session(db, sid, course=None):
     return db.execute("SELECT * FROM sessions WHERE sid=?", (sid,)).fetchone()
 
 
+def exposed(cue, key):
+    # Only short tutor-provided facts and an expected answer, never student text.
+    def clean(text):
+        return re.sub(r"[\s*_]", "", unicodedata.normalize("NFKC", text).casefold())
+    token = clean(key)
+    if not token or len(key)>120 or len(cue)>600:
+        raise ValueError("짧은 정답 핵심어와 제시 정보가 필요합니다.")
+    if re.fullmatch(r"-?\d+(?:\.\d+)?",token):
+        return bool(re.search(r"(?<![\d.])"+re.escape(token)+r"(?!\d|\.\d)",
+                              re.sub(r"(?<=\d),(?=\d{3}\b)", "", unicodedata.normalize("NFKC",cue))))
+    return token in clean(cue)
+
+
 def record(db, sid, concept, outcome, step="", event=None, *, strategy=None, kind="practice",
-           assignment=None, front=None, back=None, source=None, page=None):
+           assignment=None, support=None, cue=None, key=None, front=None, back=None, source=None, page=None):
     row = session(db, sid)
     if not row or not row["active"] or outcome not in ("correct", "wrong", "hint"):
         raise ValueError("먼저 start SESSION 과목 실행")
@@ -240,6 +254,22 @@ def record(db, sid, concept, outcome, step="", event=None, *, strategy=None, kin
         if not db.execute("SELECT 1 FROM learning_pending WHERE id=? AND sid=? AND course=?",
                           (assignment, sid, row["course"])).fetchone():
             raise ValueError("현재 세션의 배정이 아닙니다. 실제 사용한 전략을 확인하세요.")
+    if assignment and (not strategy or not support):
+        raise ValueError("배정만으로 채점 불가. --strategy 실제방법 --support 도움수준 필요")
+    if strategy == "unknown":
+        strategy = None
+    if support is None:
+        support = "hint" if outcome=="hint" else "none"
+    if support not in ("none","hint","shown","unknown"):
+        raise ValueError("도움 수준 오류")
+    if assignment and outcome=="correct" and support=="none" and not (cue and key):
+        raise ValueError("독립 정답 확인에 --cue 제시정보 --key 정답핵심어 필요. 불확실하면 --support unknown")
+    if cue and key and exposed(cue,key):
+        support = "shown"
+    if outcome=="hint" and support=="none":
+        support = "hint"
+    if outcome=="correct" and support!="none":
+        outcome = "hint"
     now = int(time.time())
     # A same-day retry is not evidence of durable recall.
     previous = db.execute("""SELECT outcome,ts,due FROM practice WHERE course=? AND concept=?
@@ -257,7 +287,7 @@ def record(db, sid, concept, outcome, step="", event=None, *, strategy=None, kin
     result = db.execute("INSERT OR IGNORE INTO practice VALUES(NULL,?,?,?,?,?,?,?)",
                   (sid, row["course"], concept, outcome, now, due, event))
     if result.rowcount:
-        learning.observe(db, result.lastrowid, strategy=strategy, kind=kind, assignment=assignment)
+        learning.observe(db, result.lastrowid, strategy=strategy, kind=kind, assignment=assignment, support=support)
         db.execute("UPDATE sessions SET step=? WHERE sid=?", (step, sid))
         cards.sync(db, result.lastrowid, front=front, back=back, source=source, page=page)
 
@@ -359,7 +389,7 @@ def turn(db, sid, text):
 가능하면 도구로 진도를 저장하라. 명령 접두어는 {cmd}
 과목 확인/변경 시 start {sid} '과목명', 실제 답을 평가한 직후 record {sid} '개념' correct|wrong|hint '다음 단계' (결과 하나 선택). 추측 채점 금지. record 출력의 갱신된 policy를 바로 다음 질문에 적용.
 매 학습 답변 전 turn을 다시 실행. strategy.weights는 공용 성과 반영 후 현재 과목의 최신 선택 확률. 이미 낸 문제는 기존 배정으로 채점하고 다음 출제부터 최신 확률 적용.
-start와 record 결과의 next_strategy를 다음 수업에 사용. 없으면 choose {sid} 실행. 사용한 배정만 record에 --assignment ID 로 연결. 다른 방법을 썼다면 --strategy recall|contrast|worked 로 실제 방법 기록. 단순 질문·미응답은 채점 금지.
+start와 record 결과의 next_strategy를 다음 수업에 사용. 없으면 choose {sid} 실행. 채점 필수 형식 record {sid} 개념 correct|wrong|hint --assignment 배정ID --strategy 실제방법 --support 도움수준. 배정ID는 유지하고 직전 실제 수업으로 판정한다. 두 사례의 차이를 묻기 contrast, 풀이 예시를 보여주고 유사 문제 풀기 worked, 예시 풀이 없이 기억에서 꺼내기 recall, 혼합·불명 unknown. 배정값을 추정에 쓰지 않는다. 도움은 같은 답을 이미 알려줬으면 shown, 부분 단서 hint, 독립 none, 불명 unknown. correct에는 --cue '직전 제시한 핵심 정보(없으면 없음)' --key '기대 정답 핵심어 하나'를 추가한다. cue에는 예시·설명에서 이미 공개한 답도 포함한다. 원문·개인정보 금지. 답을 그대로 다시 묻지 않는다.
 가능하면 record에 --front '복습 질문' --back '검증된 정답과 근거' --source '교재명' --page PDF쪽번호 추가. 전이 문항이면 --kind transfer, 복습은 --kind review. 워크벤치 요청은 desk '과목명' --no-browser 백그라운드 실행. 첨부 교재가 있으면 --pdf '첨부 경로' 포함. 이미 열린 창에서 교재를 볼 수 있게 안내. 카드 출처는 파일명 그대로, 페이지는 PDF 실제 쪽 번호.
 교재에 예외·조건이 있으면 설명과 카드 모두에 포함. 일반 규칙과 특정 사례를 구분하고, 오류 지적은 원문을 확인해 바로잡는다.
 공용 설정은 명시 요청만 prefer length short|detailed, prefer format diagram|text, prefer order example|principle, prefer interaction guided|independent. 웹검사 요청은 assess --no-browser 백그라운드 실행. 원격이면 파일 검사 안내.
@@ -490,7 +520,10 @@ def main():
             p.add_argument("outcome", choices=("correct", "wrong", "hint"))
             p.add_argument("step", nargs="?", default="")
             p.add_argument("--event")
-            p.add_argument("--strategy",choices=("recall","contrast","worked"))
+            p.add_argument("--strategy",choices=("recall","contrast","worked","unknown"))
+            p.add_argument("--support",choices=("none","hint","shown","unknown"))
+            p.add_argument("--cue")
+            p.add_argument("--key")
             p.add_argument("--assignment")
             p.add_argument("--kind",choices=("practice","review","transfer"),default="practice")
             p.add_argument("--front")
@@ -565,13 +598,21 @@ def main():
             print(encode(profile(db)))
         else:
             if a.action == "record":
+                if not (a.assignment and a.strategy and a.support):
+                    raise ValueError("record 필수 --assignment ID --strategy recall|contrast|worked|unknown --support none|hint|shown|unknown. 독립 정답이면 --cue 제시정보 --key 정답핵심어 추가")
                 record(db, a.sid, a.concept, a.outcome, a.step, a.event, strategy=a.strategy,
                        kind=a.kind, assignment=a.assignment, front=a.front, back=a.back,
-                       source=a.source, page=a.page)
+                       source=a.source, page=a.page, support=a.support, cue=a.cue, key=a.key)
             row = session(db, a.sid, getattr(a, "course", None))
             if not row:
                 raise ValueError("등록되지 않은 세션")
             out = snapshot(db, row)
+            if a.action == "record":
+                result = db.execute("""SELECT d.assigned,h.strategy,d.support,h.outcome,h.evidence
+                    FROM practice p JOIN delivery d ON d.id=p.id JOIN learning_history h ON h.id=p.id
+                    WHERE p.event=?""", ("assigned:"+a.assignment,)).fetchone()
+                if result:
+                    out["graded"] = dict(result)
             if a.action == "start":
                 out["profile"] = current
             if a.action in ("start","choose","record") and out["course"] and row["active"]:

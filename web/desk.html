@@ -324,7 +324,9 @@ function renderLists() {
     row(val(item.concept), [label(outcomeNames,item.outcome),formatDate(item.ts),val(item.step),item.due > 0 ? '복습 ' + formatDate(item.due) : ''].filter(Boolean).join(' · '))), '아직 대화 연습 기록이 없습니다.');
   list('experiment-history', [...arr(state.stats?.history)].sort((a,b) => b.ts - a.ts).slice(0,25).map(item =>
     row(val(item.concept) || label(strategyNames,item.strategy), [
-      label(strategyNames,item.strategy),label(outcomeNames,item.outcome),label({practice:'연습',transfer:'응용',review:'복습'},item.kind),formatDate(item.ts),
+      item.assigned ? '배정 ' + label(strategyNames,item.assigned) + ' → 실제 ' + label(strategyNames,item.strategy) : label(strategyNames,item.strategy),
+      item.support === 'shown' ? '정답 사전 공개' : item.support === 'unknown' ? '도움 여부 미확인' : '',
+      item.credited === false ? '가중치 제외' : '',label(outcomeNames,item.outcome),label({practice:'연습',transfer:'응용',review:'복습'},item.kind),formatDate(item.ts),
       Number.isFinite(item.before) && Number.isFinite(item.after) ? percent(item.before) + ' → ' + percent(item.after) : '',
       Number.isFinite(item.probability) ? '선택 확률 ' + percent(item.probability) : ''
     ].filter(Boolean).join(' · '))), '아직 실험 기록이 없습니다.');

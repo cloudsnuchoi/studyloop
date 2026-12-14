@@ -76,7 +76,7 @@ class LearningTest(unittest.TestCase):
         self.assertEqual(learning.assign(self.db, "A", "math"), prompt)
 
         measured = self.practice()
-        learning.observe(self.db, measured, assignment=prompt)
+        learning.observe(self.db, measured, prompt["strategy"], assignment=prompt)
         state = self.stats()
         row = state["history"][0]
         self.assertEqual(row["strategy"], prompt["strategy"])
@@ -158,7 +158,7 @@ class LearningTest(unittest.TestCase):
         self.assertGreater(other["weights"]["worked"], 1 / 3)
         self.assertAlmostEqual(other["scores"]["worked"]["alpha"], 3.0)
         self.assertLess(other["weights"]["worked"], weights["worked"])
-        learning.observe(self.db, self.practice(course="other"), assignment=pending["id"])
+        learning.observe(self.db, self.practice(course="other"), pending["strategy"], assignment=pending["id"])
         row = self.stats("other")["history"][0]
         self.assertEqual(row["probability"], pending["probability"])
         self.assertEqual(row["before"], other["weights"][pending["strategy"]])
